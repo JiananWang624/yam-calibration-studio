@@ -1,0 +1,25 @@
+studio/.venv/
+studio/frontend/dist/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.lnk
+Thumbs.db
+.DS_Store
+
+# Local captures, diagnostics and credentials
+/datasets/
+/demo-datasets/
+/reports/
+*.log
+*.npz
+*.dpapi
+.env
+.env.*
+.ssh/
+*.key
+*.pem
+/config/templates/local/
+studio/yam.ico
+/config/intrinsics_history/

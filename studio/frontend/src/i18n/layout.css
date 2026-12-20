@@ -1,0 +1,23 @@
+﻿.language {position:relative;display:inline-flex;align-items:center;white-space:nowrap;padding:4px 9px;min-height:30px;border:1px solid #40536a;border-radius:7px;font-size:13px}
+.language:hover,.language:focus-within {border-color:#52cebe;background:#203344}
+.language select {position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer}
+.calibration-tabs {margin-bottom:14px}
+:lang(en) aside button {padding-inline:3px}
+html[lang=en] .counter {grid-template-columns:82px 1fr 62px}
+html[lang=en] .armrow button {padding-inline:6px}
+html[lang=en] .armrow .row {gap:6px}
+html[lang=en] .armrow b {white-space:nowrap}
+html[lang=en] .camera .quality {white-space:normal;max-width:95%}
+@media(max-width:1150px){
+ .topbar:has(.danger) .topstate {display:none}
+ html[lang=en] .topbar {gap:12px;padding:0 12px}
+ html[lang=en] .topbar .row {gap:8px}
+}
+@media(max-width:640px){
+ html[lang=en] aside button {font-size:11px}
+ .topbar:has(.danger) .brand em,.topbar:has(.danger) .demo,.topbar:has(.danger) .icon {display:none}
+ .language {padding-inline:4px}
+}
+@media(max-width:420px){
+ .topbar .demo,.topbar:has(.danger) .brand {display:none}
+}

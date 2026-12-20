@@ -1,0 +1,7 @@
+{
+  "squares": [14, 9],
+  "square_m": 0.020,
+  "marker_m": 0.016,
+  "dictionary": "DICT_5X5_100",
+  "reference": "config/board.png"
+}

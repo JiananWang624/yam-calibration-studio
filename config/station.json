@@ -1,0 +1,9 @@
+{
+  "base_spacing_mm": 515,
+  "source": "user_reported_51.5_cm",
+  "table_z_mm": -10,
+  "clearance_mm": 20,
+  "post": {"center_y_mm": -257.5, "center_x_mm": 0, "radius_mm": 15},
+  "overhead": {"radius_mm":50,"min_z_mm":660,"max_z_mm":710,"source":"user_reported_2026-12-19_cylinder_d100_z660-710_on_post_axis"},
+  "post_source": "user_reported_base_midpoint_diameter_30_mm"
+}

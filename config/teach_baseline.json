@@ -1,0 +1,63 @@
+{
+  "stamp": "20261219T151227Z",
+  "host": "taco-Amd-Am5",
+  "commit": "ecd9fc7c99294c96d1b4266d1a8ff6eacaa841e7",
+  "i2rt": "1.1.2",
+  "home_exists": false,
+  "adapters": {
+    "can0": "2080378445465006",
+    "can1": "208D37804546500A"
+  },
+  "can": [
+    "can0             DOWN           <NOARP,ECHO> ",
+    "can1             DOWN           <NOARP,ECHO> "
+  ],
+  "gravity_check": {
+    "mujoco": "3.13.0",
+    "check": "static bias vs potential gradient, unscaled",
+    "fractions": [
+      0.25,
+      0.5,
+      0.75
+    ],
+    "step_rad": 1e-06,
+    "tolerance_Nm": 1e-06,
+    "max_errors_Nm": [
+      2.664534914654982e-09,
+      1.3575895962958384e-09,
+      2.910541141432077e-09
+    ]
+  },
+  "files": {
+    "real_driver.py": {
+      "sha256": "4b5f58dd3ebf263f41b50b4618b9b86f2f9d7465c017d771900c2be2b6feab95"
+    },
+    "config.py": {
+      "sha256": "573a1c5a195a5e53a346891a4c35b5ef25fccfc37e6d79bdd31fb4cc65f39a1b"
+    },
+    "yam_home.py": {
+      "sha256": "87b1ecc20579c321b235db896ef38a1cd8e67d8d41e8135c9bb709cc99eeca30"
+    },
+    "get_robot.py": {
+      "sha256": "32ecdfaabeba45b068fce443dce077ec9129a6578835bbe8d5a33ce59ec14479"
+    },
+    "motor_chain_robot.py": {
+      "sha256": "3777d4bd0250cafbe5f6b5f70e2ec3d5b04d6d561ae792ba7b85d2a0b1273a09"
+    },
+    "dm_driver.py": {
+      "sha256": "e01d36ca7f1ae6bd36fe7706cef59fe2731837efcbd7088c223436d733a004c1"
+    },
+    "yam_v1.yml": {
+      "sha256": "d4ebd6ea4f0846bb16f40832be80a1ddee988451bc0a71b94d8fff2b72626835"
+    },
+    "linear_4310.yml": {
+      "sha256": "714bb085fb87054a8889a1e1bb60a818b6a8358e8cc991878d4d98f92a4db4e5"
+    },
+    "sim_robot.py": {
+      "sha256": "001b2d9d37f7e40dafe2991a5937925a6b839ad4663b70b576c0656e8529a95d"
+    },
+    "can_interface.py": {
+      "sha256": "2507f15fa704213c2d4a0382188832747bd992417981bcf424cc1714e408dad4"
+    }
+  }
+}
