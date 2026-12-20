@@ -2,7 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Docs: [user guide with screenshots](USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
+> **New here? Start with the [User Guide](USER_GUIDE.md)** — the full page workflow step by step, with screenshots: start-up, gravity compensation, board placement, automatic calibration, results and shutdown.
+>
+> **Platform:** the Studio client runs on **Windows 10/11 only**. Ubuntu/Linux is not supported as a client yet; [scripts/linux/robot-connect.sh](scripts/linux/robot-connect.sh) only sets up the direct cable link and opens an SSH shell.
+
+Other docs: [user guide with screenshots](USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
 
 ## Quick start · Windows
 

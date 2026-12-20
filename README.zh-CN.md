@@ -2,7 +2,11 @@
 
 [English](README.md) · **简体中文**
 
-文档：[操作手册（带截图）](USER_GUIDE.zh-CN.md) · [问题与解决方案](docs/chinese/ISSUES.md) · [当前状态](docs/chinese/STATUS.md) · [标定方法](docs/chinese/CALIBRATION.md) · [工位事实](docs/chinese/PROJECT_FACTS.md)
+> **第一次使用？请先看[操作手册](USER_GUIDE.zh-CN.md)**：按页面顺序逐步讲解，带截图，涵盖启动、重力补偿、摆放标定板、自动标定、查看结果和结束使用。
+>
+> **平台：** Studio 客户端**仅支持 Windows 10/11**，暂不支持 Ubuntu/Linux 作为客户端。[scripts/linux/robot-connect.sh](scripts/linux/robot-connect.sh) 只负责建立网线直连并打开 SSH 终端。
+
+其他文档：[操作手册（带截图）](USER_GUIDE.zh-CN.md) · [问题与解决方案](docs/chinese/ISSUES.md) · [当前状态](docs/chinese/STATUS.md) · [标定方法](docs/chinese/CALIBRATION.md) · [工位事实](docs/chinese/PROJECT_FACTS.md)
 
 ## 快速开始 · Windows
 
