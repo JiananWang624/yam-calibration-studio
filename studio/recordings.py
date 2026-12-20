@@ -22,13 +22,29 @@ def metadata(path):
         return {}
 
 
+def task_label(folder):
+    import duckdb
+
+    path = folder/'meta/tasks.parquet'
+    if not path.is_file() or path.resolve() != path.absolute():
+        return None
+    try:
+        with duckdb.connect(config={'threads': 1}) as db:
+            rows = db.execute('SELECT task FROM read_parquet(?) ORDER BY task_index LIMIT 2',
+                              [str(path)]).fetchall()
+        return rows[0][0] if len(rows) == 1 and isinstance(rows[0][0], str) else None
+    except duckdb.Error:
+        return None
+
+
 def catalog(roots):
     """Prefer real dataset files over a preview with the same session ID."""
     rows, files = {}, {}
     for root, preview in roots:
         if not root.is_dir() or root.is_symlink():
             continue
-        for folder in root.iterdir():
+        # The deployed ~/karma-v4 is an alias. Keep rejecting links inside the dataset.
+        for folder in root.resolve().iterdir():
             name = folder.name
             if not SESSION.fullmatch(name) or folder.is_symlink() or not folder.is_dir():
                 continue
@@ -49,7 +65,10 @@ def catalog(roots):
                     clips.setdefault(key, {})[view] = f'/api/teleop/recordings/{name}/{key}/{view}.mp4'
             if not clips:
                 continue
-            rows[name] = dict(id=name, task=info.get('task') or rows.get(name,{}).get('task'),
+            task = info.get('task') or rows.get(name,{}).get('task')
+            if not preview and not task:
+                task = task_label(folder)
+            rows[name] = dict(id=name, task=task,
                               frames=info.get('total_frames'), fps=info.get('fps'),
                               episodes=info['total_episodes'], preview=preview,
                               path=str(folder), clips=dict(sorted(clips.items())))

@@ -77,3 +77,24 @@ class RecordingTest(unittest.TestCase):
         self.assertEqual(len(rows[0]),32)
         self.assertEqual(rows[0]['state_left_gripper'],'6')
         self.assertEqual(rows[1]['action_right_gripper'],'23')
+
+    def test_station_alias_and_recorded_task(self):
+        import duckdb
+        from studio.recordings import catalog
+        alias=self.root/'karma-v4'
+        alias.symlink_to(self.root/'deployment',target_is_directory=True)
+        root=alias/'work/datasets'
+        folder=root/self.name
+        (self.root/'deployment').mkdir()
+        (folder/'meta').mkdir(parents=True)
+        (folder/'meta/info.json').write_text(json.dumps(self.info))
+        duckdb.sql("select 0 task_index, 'grasp cup' as task").write_parquet(str(folder/'meta/tasks.parquet'))
+        clip=folder/'videos/observation.images.top/chunk-000/file-000.mp4'
+        clip.parent.mkdir(parents=True)
+        clip.write_bytes(b'video')
+        rows,files=catalog([(root,False)])
+        self.assertEqual(rows[0]['task'],'grasp cup')
+        self.assertEqual(list(files.values()),[clip.resolve()])
+        clip.unlink()
+        clip.symlink_to(self.preview/'top.mp4')
+        self.assertEqual(catalog([(root,False)])[0],[])
