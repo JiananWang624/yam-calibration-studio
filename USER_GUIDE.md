@@ -1,8 +1,8 @@
 # YAM Studio User Guide
 
-[简体中文](../chinese/USER_GUIDE.md) · **English**
+[简体中文](USER_GUIDE.zh-CN.md) · **English**
 
-This guide walks through dual-arm automatic calibration in the order you use the pages. The screenshots come from demo mode, which shows **Demo** at the top right. The real-robot pages have the same layout plus two items: the board placement guide and the motor temperature cards. See the [README](../../README.md) for feature details, [issues and fixes](ISSUES.md) for messages and troubleshooting, and [status](STATUS.md) for current accuracy and limits.
+This guide walks through dual-arm automatic calibration in the order you use the pages. The screenshots come from demo mode, which shows **Demo** at the top right. The real-robot pages have the same layout plus two items: the board placement guide and the motor temperature cards. See the [README](README.md) for feature details, [issues and fixes](docs/english/ISSUES.md) for messages and troubleshooting, and [status](docs/english/STATUS.md) for current accuracy and limits.
 
 > The web page is not an emergency stop. **Pause** only stops new targets; the arms stay powered and keep holding. Before each power-up, confirm both arms are independently supported, fall protection is in place and nobody is in the workspace.
 
@@ -21,9 +21,9 @@ This guide walks through dual-arm automatic calibration in the order you use the
 
 ## 1. Start-up and layout
 
-Installation (once) and the demo command are in the [README](../../README.md#quick-start--windows). On the real robot, double-click **YAM Studio** in the project root. The page opens in English; switch with **Language** at the top right.
+Installation (once) and the demo command are in the [README](README.md#quick-start--windows). On the real robot, double-click **YAM Studio** in the project root. The page opens in English; switch with **Language** at the top right.
 
-![Studio](images/01-workbench.png)
+![Studio](docs/english/images/01-workbench.png)
 
 - **Top bar**: SSH link, cameras online (3/3) and teach state. On the right: the **Control / Read-only** badge, language switch and **User guide** (?).
 - **Left navigation**: Studio (live views and quick controls), Calibrate (Automatic, Manual, Results), Arms (compensation, hold, joint moves), Data (tasks and samples), Settings (camera intrinsics and diagnostics).
@@ -34,19 +34,19 @@ Installation (once) and the demo command are in the [README](../../README.md#qui
 
 The page connects and starts the previews automatically. If it doesn't, click **Connect robot** and then **Start preview**. From left to right the views are the left wrist (A), the overhead camera and the right wrist (B). Detected board corners are drawn on top.
 
-![Camera previews](images/03-cameras.png)
+![Camera previews](docs/english/images/03-cameras.png)
 
-A connection or preflight failure usually means another control program (for example the vendor Viser page) still holds the CAN bus. See [issues](ISSUES.md#connection-and-can-bus-ownership).
+A connection or preflight failure usually means another control program (for example the vendor Viser page) still holds the CAN bus. See [issues](docs/english/ISSUES.md#connection-and-can-bus-ownership).
 
 ## 3. Gravity compensation and holding
 
 Open **Arms** and click **Start dual-arm gravity compensation**. Tick the on-site confirmation, type `BOTH` and click **Confirm start**. Both arms are enabled together, and the grippers may open and close.
 
-![Start compensation](images/04-teach-confirm.png)
+![Start compensation](docs/english/images/04-teach-confirm.png)
 
 When both arms report feedback, support them in the folded rest pose and click **Hold both**. Automatic calibration can start only when both arms show **Pose hold**.
 
-![Hold both](images/05-arms-hold.png)
+![Hold both](docs/english/images/05-arms-hold.png)
 
 **Automatic calibration returns to wherever it started.** Start from the folded rest pose, so that both the end of a run and **Return to start pose** bring the arms back to an unloaded position.
 
@@ -58,7 +58,7 @@ Open **Calibrate → Automatic**:
 2. Drag the **Speed** slider. The real robot allows 3–15°/s, 10°/s recommended; demo mode allows up to 20°/s.
 3. On the real robot, two temperature cards show the hottest motor of the left and right arm: green below 58 °C, amber at 58 °C or above (rest the arm soon), red at 65 °C or above. The line under each value lists J1–J6.
 
-![Automatic page](images/06-auto.png)
+![Automatic page](docs/english/images/06-auto.png)
 
 **Placing the board.** The 52 template poses were planned for one fixed board position. If the board seen by the overhead camera is more than 15 mm or 4° away from the template, Studio refuses to start and asks you to restore the board to the template position. The real-robot page offers two guides:
 
@@ -71,11 +71,11 @@ The board must not move during a run (tolerance 5 mm, 2°); otherwise Studio rep
 
 Click **Preview route**, then **Play route · 4×** to replay the whole route. Drag to rotate and scroll to zoom. The red post and the cylinder above it are keep-out zones; the blue lines are the planned gripper paths.
 
-![Route preview](images/07-preview.png)
+![Route preview](docs/english/images/07-preview.png)
 
 The **Enlarge** button at the top right of the preview switches to a full-window view. Press Esc or click it again to return.
 
-![Enlarged preview](images/07b-preview-enlarged.png)
+![Enlarged preview](docs/english/images/07b-preview-enlarged.png)
 
 You can start only after every start condition listed on the page is met (both arms holding, preview loaded, board in place, and so on).
 
@@ -83,7 +83,7 @@ You can start only after every start condition listed on the page is met (both a
 
 Click **Start auto calibration**, check the dialog (profile, number of steps, speed, overhead camera envelope) and click **Confirm & run**. Studio first checks the full route from the current pose and creates a new task automatically.
 
-![Confirm](images/08-confirm.png)
+![Confirm](docs/english/images/08-confirm.png)
 
 During the run:
 
@@ -93,31 +93,31 @@ During the run:
 - **End sequence** ends this run; captured samples stay in the task.
 - **Return to start pose** is available whenever no run is in progress (paused, ended or finished). Both arms return, one after the other, to the hold pose recorded when the task started. Use it to stop part-way or when an arm runs hot: pause first, then click it. You can also pause during the return.
 
-![Running](images/09-running.png)
+![Running](docs/english/images/09-running.png)
 
 Do not leave the arms paused in an extended pose: the left J2 carries about 15 N·m there and heats up noticeably within minutes.
 
 When all steps are done, Studio solves, moves both arms back to the start pose and shows `done · 52/52`.
 
-![Done](images/10-done.png)
+![Done](docs/english/images/10-done.png)
 
 ## 7. Review and export results
 
 Open **Calibrate → Results**. Each camera shows the median and P95 holdout reprojection error; the acceptance limit is a median of 5 px or less. Below are the intrinsics and the extrinsic matrices `left_gripper_T_color`, `right_gripper_T_color`, `left_base_T_top_color` (and `left_base_T_right_base`). Convention: `A_T_B` maps points from frame B into frame A, the world frame is the left base, units are m and rad.
 
-![Results](images/11-results.png)
+![Results](docs/english/images/11-results.png)
 
-**Full JSON / YAML** exports all intrinsics and extrinsics at once. Results are marked **Validation only · Not deployed**: until timing accuracy and depth validation at a different board position (≤1 cm) pass, they are candidates only. See the [calibration method](CALIBRATION.md).
+**Full JSON / YAML** exports all intrinsics and extrinsics at once. Results are marked **Validation only · Not deployed**: until timing accuracy and depth validation at a different board position (≤1 cm) pass, they are candidates only. See the [calibration method](docs/english/CALIBRATION.md).
 
 ## 8. Data and settings
 
 The **Data** page manages tasks: switch tasks, exclude or restore single samples. Deleted tasks go to the trash first. Solve again after changing samples.
 
-![Data](images/12-data.png)
+![Data](docs/english/images/12-data.png)
 
 The **Settings** page reads and syncs camera intrinsics, runs the connection and teach preflight, and disconnects and restores the network.
 
-![Settings](images/13-settings.png)
+![Settings](docs/english/images/13-settings.png)
 
 ## 9. Shutting down
 

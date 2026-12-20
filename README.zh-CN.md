@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-文档：[操作手册（带截图）](docs/chinese/USER_GUIDE.md) · [问题与解决方案](docs/chinese/ISSUES.md) · [当前状态](docs/chinese/STATUS.md) · [标定方法](docs/chinese/CALIBRATION.md) · [工位事实](docs/chinese/PROJECT_FACTS.md)
+文档：[操作手册（带截图）](USER_GUIDE.zh-CN.md) · [问题与解决方案](docs/chinese/ISSUES.md) · [当前状态](docs/chinese/STATUS.md) · [标定方法](docs/chinese/CALIBRATION.md) · [工位事实](docs/chinese/PROJECT_FACTS.md)
 
 ## 快速开始 · Windows
 
@@ -17,7 +17,7 @@ powershell.exe -NoProfile -File .\studio\setup.ps1
 
 **实机：** 双击项目根目录的 **YAM Studio**。自动尝试有线连接和三路预览，不启动电机。首次配网可能需要管理员确认。重复启动会复用后台；更新后仅刷新网页不会替换进程。
 
-这是特定工位的客户端，不含机器人端驱动仓库。换机前核对[设备与认证](docs/chinese/PROJECT_FACTS.md)、[网卡](scripts/windows/direct-link.ps1)、[连接校验](scripts/windows/robot-connect.ps1)、[示教基线](config/teach_baseline.json)和[工位配置](config/)。不要套用其他设备的序列号、相机内参或限位。
+这是特定工位的客户端，不含机器人端驱动仓库。换机前核对[设备与认证](docs/chinese/PROJECT_FACTS.md)、[网卡](scripts/windows/direct-link.ps1)、[连接校验](scripts/windows/robot-connect.ps1)、[示教基线](config/teach_baseline.json)和[工位配置](config)。不要套用其他设备的序列号、相机内参或限位。
 
 ## 准备设备
 

@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Docs: [user guide with screenshots](docs/english/USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
+Docs: [user guide with screenshots](USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
 
 ## Quick start · Windows
 
@@ -17,7 +17,7 @@ Exit Studio from the tray before installing or updating. Demo uses separate data
 
 **Real hardware:** double-click **YAM Studio** in the project root. Studio attempts a wired connection and three previews, not motor activation. Networking may prompt for administrator access. Relaunching reuses the running service; refreshing the page does not replace it.
 
-This client targets one station and does not include the robot's driver repository. Before using another station, verify [device and credential requirements](docs/english/PROJECT_FACTS.md), [network adapter](scripts/windows/direct-link.ps1), [connection checks](scripts/windows/robot-connect.ps1), [teaching baseline](config/teach_baseline.json) and [station configuration](config/). Do not reuse another unit's serial numbers, camera intrinsics or limits.
+This client targets one station and does not include the robot's driver repository. Before using another station, verify [device and credential requirements](docs/english/PROJECT_FACTS.md), [network adapter](scripts/windows/direct-link.ps1), [connection checks](scripts/windows/robot-connect.ps1), [teaching baseline](config/teach_baseline.json) and [station configuration](config). Do not reuse another unit's serial numbers, camera intrinsics or limits.
 
 ## Set up
 
