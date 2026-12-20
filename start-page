@@ -11,7 +11,7 @@ py=.venv/bin/python
 [[ -x "$py" ]] || py=studio/.venv/bin/python
 [[ -x "$py" ]] || { echo "Missing Studio Python environment" >&2; exit 1; }
 if ! curl -fsS --max-time 1 http://127.0.0.1:18768/health 2>/dev/null | grep -qx 'YAM Studio'; then
-  nohup "$py" -B -m studio.launcher --teleop-local --teleop-page --offline --headless </dev/null >"$state/page.log" 2>&1 &
+  nohup "$py" -B -m studio.launcher --teleop-local --teleop-page --headless </dev/null >"$state/page.log" 2>&1 &
 fi
 "$py" - "$state" <<'PY'
 from pathlib import Path
@@ -26,7 +26,7 @@ for _ in range(100):
             json.load(res)
         print('Studio ready on 127.0.0.1:18768')
         if sys.stdout.isatty():
-            print(base+'/open?key='+key+'#teleop')
+            print(base+'/open?key='+key)
         break
     except (OSError,ValueError,KeyError):
         time.sleep(.15)

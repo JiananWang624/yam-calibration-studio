@@ -60,11 +60,26 @@ def validate_teach_report(report, baseline):
         raise ValueError('Missing, changed or invalid MuJoCo gravity check')
 
 
-def teach_check(ssh):
+def station_dir():
+    return Path.home()/'newt-starter-yam-bimanual'
+
+
+def station_python():
+    return [str(station_dir()/'.venv-control/bin/python'), '-B', '-']
+
+
+def station_identity(host):
+    import pwd
+    import socket
+    return socket.gethostname() == host and pwd.getpwuid(os.geteuid()).pw_name == 'taco'
+
+
+def teach_check(ssh, *, local=False):
     from calibration.yam_preview import ROOT
 
     source = ROOT/'scripts/remote/yam_teach_check.py'
-    result = subprocess.run(['ssh', *ssh, REMOTE_PYTHON], input=source.read_bytes(),
+    cmd = station_python() if local else ['ssh', *ssh, REMOTE_PYTHON]
+    result = subprocess.run(cmd, cwd=station_dir() if local else None, input=source.read_bytes(),
                             capture_output=True, timeout=60)
     if result.returncode:
         raise RuntimeError('远端静态检查失败：'+result.stderr.decode('utf8', 'replace')[-450:])

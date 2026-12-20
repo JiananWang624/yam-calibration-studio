@@ -54,3 +54,19 @@ class LinuxClient(unittest.TestCase):
                 modified[path[-1]] = bad
                 with self.assertRaises(ValueError):
                     linux.validate_teach_report(report, baseline)
+
+    def test_local_station_avoids_ssh_and_checks_identity(self):
+        from studio.devices import Devices
+        station = Devices(lambda _: None)
+        station.local_station = True
+        with patch.object(linux, 'ssh_options', side_effect=AssertionError('unexpected SSH')), \
+                patch.object(linux, 'station_identity', side_effect=[False, True, True, False]):
+            with self.assertRaisesRegex(RuntimeError, 'configured robot'):
+                station.connect()
+            self.assertFalse(station.connected)
+            station.connect()
+            station.ping()
+            self.assertTrue(station.connected)
+            self.assertEqual(station.ssh, [])
+            station.ping()
+            self.assertFalse(station.connected)

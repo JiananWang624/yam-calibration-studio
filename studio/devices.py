@@ -68,6 +68,7 @@ class Devices:
         self.arm_lock = threading.RLock()
         self.ended = threading.Event()
         self.ssh = []
+        self.local_station = False
         self.owns_link = False
         self.home = Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'YAM' if WINDOWS else linux.STATE_HOME
         self.teach_password = None
@@ -83,6 +84,12 @@ class Devices:
         if not self.demo:
             if self.teach not in ('off','fault') or self.arm_proc:
                 raise ValueError('示教运行中，禁止重配网络')
+            if self.local_station:
+                if not linux.station_identity(HOST):
+                    raise RuntimeError('Local mode requires the configured robot PC and account')
+                self.network = '本机已连接'
+                self.connected = True
+                return self.network
             if WINDOWS:
                 inactive = 'Inactive' in ps('Status')
                 self.owns_link |= inactive
@@ -112,6 +119,11 @@ class Devices:
     def ping(self):
         if self.demo or not self.connected or self.arm_proc:
             return
+        if self.local_station:
+            self.connected = linux.station_identity(HOST)
+            if not self.connected:
+                self.network = '未连接'
+            return
         try:
             response = sp.run([SSH, *self.ssh, 'hostname'], stdin=sp.DEVNULL, capture_output=True,
                               creationflags=HIDDEN, timeout=10)
@@ -140,9 +152,9 @@ class Devices:
             if WINDOWS:
                 ps('TeachCheck')
             else:
-                if not self.ssh:
+                if not self.connected or not (self.ssh or self.local_station):
                     raise ValueError('请先连接机器人')
-                report = linux.teach_check(self.ssh)
+                report = linux.teach_check(self.ssh, local=self.local_station)
                 reports = ROOT/'reports'
                 reports.mkdir(exist_ok=True)
                 stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
@@ -185,8 +197,8 @@ class Devices:
                 from studio.demo import render_loop
                 self.reader = launch(render_loop, self)
             else:
-                self.cam_proc = sp.Popen([SSH,*self.ssh,
-                    'cd ~/newt-starter-yam-bimanual && .venv-control/bin/python -B -'],
+                cmd = linux.station_python() if self.local_station else [SSH,*self.ssh,linux.REMOTE_PYTHON]
+                self.cam_proc = sp.Popen(cmd, cwd=linux.station_dir() if self.local_station else None,
                     stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,creationflags=HIDDEN,
                     start_new_session=not WINDOWS)
                 launch(self._errors, self.cam_proc.stderr)
@@ -243,6 +255,8 @@ class Devices:
                 self.ended.set()
 
     def start(self, dry=False, authorized=lambda: True):
+        if self.local_station:
+            raise ValueError("Use the laptop teaching launcher for gravity compensation.")
         if self.require_teleop_idle:
             self.require_teleop_idle()
         if not self.connected or self.teach!='off' or self.arm_proc:

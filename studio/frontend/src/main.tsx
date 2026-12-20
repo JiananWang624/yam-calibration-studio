@@ -18,7 +18,7 @@ const nav=[['工作台','实时工作台',LayoutDashboard],['标定','手眼标�
 
 function Settings({s,act,locked,linked}:{s:State,act:Action,locked:boolean,linked:boolean}){
  return <div className="stack"><div className="two">
- <article className="panel"><header className="row between"><h2><Wifi/>机器人连接</h2><Badge tone={linked&&s.connected?'green':'muted'}>{!linked?'状态未知':s.connected?'SSH 在线':'等待连接'}</Badge></header>
+ <article className="panel"><header className="row between"><h2><Wifi/>机器人连接</h2><Badge tone={linked&&s.connected?'green':'muted'}>{!linked?'状态未知':s.connected?(s.network==='本机已连接'?'本机已连接':'SSH 在线'):'等待连接'}</Badge></header>
  <div className="spec"><span>主机</span><code>{s.host||'—'}</code><span>网络</span><code>{!linked?'状态未知':s.network||'—'}</code><span>左臂</span><code>can0 · YAM-26070294</code><span>右臂</span><code>can1 · YAM-26070293</code></div>
  <div className="row wrap"><button disabled={locked||teaching(s)} onClick={()=>act('connect')}>连接检查</button><button disabled={locked||!s.connected||teaching(s)} onClick={()=>act('check')}>示教预检</button><button disabled={locked||teaching(s)||s.teach==='fault'||s.camera!=='off'} onClick={()=>act('disconnect')}><Unplug/>断开并恢复网络</button></div></article>
  <article className="panel"><header><h2><Camera/>相机与标定板</h2></header><div className="spec">{views.map(k=><div className="contents" key={k}><span>{names[k]}</span><code>{s.cameras[k]?.serial||devices[k]}</code></div>)}<span>采集规格</span><code>848 × 480 · 15 FPS</code><span>ChArUco</span><code>14 × 9 · 20 / 16 mm</code><span>标记字典</span><code>DICT_5X5_100</code></div></article>
@@ -57,7 +57,7 @@ function App(){
  const alert=!linked?'后台连接中断，状态未知。请现场核对双臂，正在重连。':s.teach==='fault'?(live?'驱动异常，另一臂可能仍在运行。请现场核实两臂状态。':'示教进程已退出，卸力未确认。核实两臂和网络后重新预检。'):!s.control?'另一个窗口正在控制设备。':''
  return <>
  <header className="topbar"><div className="brand"><svg viewBox="0 0 36 36" role="img" aria-label="YAM"><path fill="#4be6c4" d="M1 4h9l8 12-5 7zM26 4h9L16 33H7z"/></svg>YAM <em>Studio</em></div>
- {((page!==4&&!sharedVideo)||live)&&<div className="row topstate"><Badge tone={linked&&s.connected?'green':'muted'}>{linked&&s.connected?'SSH 在线':'未连接'}</Badge><Badge tone={linked&&count===3?'green':'muted'}>相机 {linked?count:0}/3</Badge><Badge tone={linked&&live?'amber':'muted'}>{!linked?'状态未知':s.teach==='fault'?'示教异常':live?'补偿会话开启':'示教未启动'}</Badge></div>}
+ {((page!==4&&!sharedVideo)||live)&&<div className="row topstate"><Badge tone={linked&&s.connected?'green':'muted'}>{linked&&s.connected?(s.network==='本机已连接'?'本机已连接':'SSH 在线'):'未连接'}</Badge><Badge tone={linked&&count===3?'green':'muted'}>相机 {linked?count:0}/3</Badge><Badge tone={linked&&live?'amber':'muted'}>{!linked?'状态未知':s.teach==='fault'?'示教异常':live?'补偿会话开启':'示教未启动'}</Badge></div>}
  <div className="row push">{motion||sequencing?<button className="danger" disabled={!linked||!s.control} onClick={()=>act('halt')}>{sequencing?'暂停自动标定':motion==='left'?'暂停左臂运动':'暂停右臂运动'}</button>:null}{s.demo&&<b className="demo">模拟设备</b>}<span className="access">{s.control&&linked?'控制端':'只读端'}</span><label className="language" translate="no">
  <span>{lang==='en'?'Language':'语言'} ▾</span>
  <select aria-label={lang==='en'?'Language':'语言'} value={lang} onChange={e=>setLanguage(e.target.value==='zh'?'zh':'en')}>

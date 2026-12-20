@@ -92,6 +92,7 @@ def main():
         from studio.teleop import Config
         config = Config(runtime='local')
     owner=Studio(args.demo, teleop_config=config)
+    owner.devices.local_station = bool(args.teleop_local and not args.demo and not WINDOWS)
     if not WINDOWS and args.enable_teaching:
         from getpass import getpass
         password = getpass('Robot sudo password: ')

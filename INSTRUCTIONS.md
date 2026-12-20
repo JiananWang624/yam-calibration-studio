@@ -95,7 +95,17 @@ ls -lt ~/karma-v4/work/datasets/ | head
 
 ## C · 从机器人电脑启动 Studio 页面
 
-本工位已将前端和 Python 环境部署到机器人电脑的 `~/yam-studio`。在机器人 SSH 终端运行以下一条命令。重复运行会显示现有页面链接，不会启动机械臂。
+**从笔记本一次登录、转发并启动**。在已配置 SSH 身份和主机密钥的工位上运行以下命令。保留终端，点击输出的完整链接。若笔记本已在转发 18768，跳过此命令，直接在已有 SSH 终端运行下方的启动脚本。
+
+```bash
+ssh -t -F /dev/null -b 192.168.50.2 -o ExitOnForwardFailure=yes \
+  -o StrictHostKeyChecking=yes \
+  -o UserKnownHostsFile="$HOME/.local/state/yam-studio/studio.known_hosts" \
+  -L 127.0.0.1:18768:127.0.0.1:18768 taco@192.168.50.1 \
+  '~/yam-studio/start-page && exec bash -l'
+```
+
+**已经登录机器人电脑**。本工位已将前端和 Python 环境部署到机器人电脑的 `~/yam-studio`。在机器人 SSH 终端运行以下一条命令。重复运行会显示现有页面链接，不会启动机械臂。
 
 ```bash
 ~/yam-studio/start-page
@@ -110,4 +120,4 @@ ssh -F /dev/null -b 192.168.50.2 -o ExitOnForwardFailure=yes \
   -N -L 127.0.0.1:18768:127.0.0.1:18768 taco@192.168.50.1
 ```
 
-此转发只提供网页和数据下载。该模式下 ADB 在机器人电脑运行，不能直接使用插在笔记本上的 Quest。需要笔记本 USB 头显与实时视频时使用 A。页面日志在机器人电脑的 `~/.local/state/yam-studio/page.log`。
+首次启动会核对本机身份并尝试直接打开三台 RealSense，成功后首页显示 Local online 和 Cameras 3/3。若预览已手动停止，点 Start preview。若相机已由其他会话占用，先在原窗口确认会话状态。此转发提供工作台、相机预览和数据下载，不转发 Quest 中继。重力补偿示教请用笔记本的 --enable-teaching 模式。该模式下 ADB 在机器人电脑运行，不能直接使用插在笔记本上的 Quest。需要笔记本 USB 头显与实时视频时使用 A。页面日志在机器人电脑的 `~/.local/state/yam-studio/page.log`。
