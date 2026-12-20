@@ -23,7 +23,7 @@ This guide walks through dual-arm automatic calibration in the order you use the
 
 ## 1. Start-up and layout
 
-See the [Windows](README.md#quick-start--windows) or [Ubuntu/Linux](README.md#quick-start--ubuntulinux) instructions to install Studio and start Demo or the station client. The page opens in English. Use **Language** at the top right to switch.
+See the [Windows](docs/english/REFERENCE.md#quick-start--windows) or [Ubuntu/Linux](docs/english/REFERENCE.md#quick-start--ubuntulinux) instructions to install Studio and start Demo or the station client. The page opens in English. Use **Language** at the top right to switch.
 
 ![Studio](docs/english/images/01-workbench.png)
 

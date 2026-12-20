@@ -1,6 +1,8 @@
 # yam-studio · 双臂标定与 VR 遥操作
 
-[English](README.md) · **简体中文**
+[English](README.md) · **简体中文** · [英文界面截图导览](README.md#interface-tour)
+
+YAM Studio 用于双臂 YAM 工位的相机标定、Quest 遥操作与示范录制。你可以同时查看两路腕部相机和一路顶部相机，预演关节目标，录制并下载视频和关节数据。
 
 [**真机启动指令 · 网线直连与 SSH 登录**](INSTRUCTIONS.md) · 笔记本运行 Studio，机器人电脑运行 KARMA。
 
