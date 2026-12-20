@@ -10,6 +10,7 @@ Using one fixed ChArUco board, solve each wrist colour camera to its gripper, th
 
 ## Current capabilities
 
+- On Ubuntu 22.04, the Linux client builds and runs in the foreground. The offline suite and a Chrome Demo session verified the three simulated camera feeds, dual-arm hold, and shutdown. The V1 simulation completed 52/52 steps at 20°/s with a successful pause and resume. Median holdout errors were 1.59 px for the left wrist, 2.62 px for the right wrist and 0.53 px for the overhead camera (local `linux-sequence-v1.log`). Station SSH, physical previews and teaching await on-site verification. [Linux quick start](../../README.md#quick-start--ubuntulinux)
 - Studio provides three RGB-D previews, intrinsics checks, manual grouped capture and automatic calibration. The automatic flow checks the full route from the current dual-arm hold pose, moves one arm at a time, captures with measured feedback and, after a pause, re-checks the remaining route and continues. After solving, holdout errors can be reviewed and exported as JSON / YAML.
 - The [V1 baseline](../../config/templates/yam_dual_v1.json) ran on the real robot at 6°/s; both pauses resumed successfully after folding. The candidate file is `candidate-20261219T232408269587Z.json` and belongs to the **board position before the reset**.
 
@@ -42,6 +43,12 @@ Using one fixed ChArUco board, solve each wrist colour camera to its gripper, th
 - On 2026-12-19 both templates were re-referenced to the board position from the mean of 50 overhead frames; the board had moved about 26 mm and turned about 2°. Only the reference was updated; arbitrary board positions are not adapted automatically.
 - Extended, left J2 sees about −11 to −15 N·m, above the ~9 N·m rated reference of the DM4340; the exact hardware sub-version is unconfirmed. J2 trim has saturated before, and the load of wrist cameras, brackets and cables is not identified. Parameters were tuned mainly on the left arm; the right arm completed V1 but lacks independent tuning validation.
 - [Station measurements and config](PROJECT_FACTS.md) record a 515 mm base spacing; V1 solved the right base at (0.0004, −0.5274, −0.0052) m. Spacing, height difference and orientation need re-measuring. Model checks do not prove real clearance or hardstop positions.
+
+## Quest teleoperation console
+
+- **Teleop** adds a live setup checklist, three switchable video feeds, joint and gripper telemetry, and take controls. The checklist covers Quest USB and ADB, Ethernet and tunnels in remote mode or CAN and ADB forwarding in local mode, coturn, session startup and the headset page. [Operator walkthrough](../../USER_GUIDE.md#quest-teleoperation)
+- **Return to home (stay powered)** keeps the session and recording active. **Park & power off** uses the same target pose, powers down both arms, ends the session and discards the unsaved take.
+- Frontend build and offline contract tests cover both runtimes. Merged backend/browser integration and hardware verification remain pending.
 
 ## Next steps
 

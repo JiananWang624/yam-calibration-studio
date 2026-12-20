@@ -1,4 +1,4 @@
-"""Offline checks for Windows -> SSH -> worker motion frames, no CAN or SSH."""
+"""Offline checks for Studio -> SSH -> worker motion frames, no CAN or SSH."""
 import base64
 import zlib
 import importlib.util
@@ -15,7 +15,7 @@ from unittest.mock import patch
 from scripts.remote import yam_teach as teach
 
 root = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('teach_console', root/'scripts/windows/teach-console.py')
+spec = importlib.util.spec_from_file_location('teach_console', root/'scripts/teach-console.py')
 console = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(console)
 

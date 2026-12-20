@@ -1,0 +1,5 @@
+overrides/console/console_control.py:/opt/karma/.venv/lib/python3.13/site-packages/openpi_control/console_control.py:ro
+overrides/console/record.py:/opt/karma/.venv/lib/python3.13/site-packages/openpi_control/record.py:ro
+overrides/console/teleop_vr.py:/opt/karma/.venv/lib/python3.13/site-packages/openpi_control/teleop_vr.py:ro
+overrides/console/cli.py:/opt/karma/.venv/lib/python3.13/site-packages/openpi_control/cli.py:ro
+overrides/console/bi_quest_teleop.py:/opt/karma/.venv/lib/python3.13/site-packages/vr_teleop_kit/lerobot/bi_quest_teleop.py:ro

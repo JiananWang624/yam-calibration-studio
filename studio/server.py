@@ -10,8 +10,9 @@ import time
 import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from studio.teleop import Teleop, Config
 from studio.devices import Devices, ROOT, SERIAL, view, launch
 from studio.datasets import Library
 from studio import intrinsics
@@ -21,7 +22,7 @@ from studio.profiles import Profiles, DEFAULT, BUILTINS
 
 
 def runtime_files():
-    paths=[ROOT/'studio/frontend/dist/index.html',ROOT/'scripts/windows/teach-console.py',
+    paths=[ROOT/'studio/frontend/dist/index.html',ROOT/'scripts/teach-console.py',
            ROOT/'scripts/remote/yam_teach.py',ROOT/'scripts/remote/yam_stream.py',
            ROOT/'config/station.json',ROOT/'config/camera_intrinsics.json',*(TEMPLATE.with_name(k+'.json') for k in BUILTINS)]
     for group in ('studio','calibration'):
@@ -30,7 +31,7 @@ def runtime_files():
 
 
 class Studio:
-    def __init__(self, demo=False, root=None):
+    def __init__(self, demo=False, root=None, teleop_config=None):
         self.loaded=runtime_files()
         self.stale=False
         index=ROOT/'studio/frontend/dist/index.html'
@@ -50,6 +51,10 @@ class Studio:
         self.notify = None
         self.profiles = Profiles(self.library.root/'profiles' if root else TEMPLATE.parent/'local')
         self.sequence = Sequence(self)
+        self.teleop = None
+        if not demo or teleop_config is not None:
+            self.teleop = Teleop(self, teleop_config or Config())
+            self.devices.require_teleop_idle = self.teleop.require_idle
 
     def log(self, msg):
         self.logs.append(time.strftime('%H:%M:%S')+'  '+str(msg)[:500])
@@ -265,10 +270,19 @@ def create_app(studio, port, auto_start=True):
         launch(studio.watch_link)
         if auto_start:
             launch(studio.startup)
-        yield
-        studio.closed.set()
+        try:
+            yield
+        finally:
+            studio.closed.set()
+            if studio.teleop:
+                await asyncio.to_thread(studio.teleop.close)
 
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
+
+    relay = ''
+    if studio.teleop:
+        app.include_router(studio.teleop.router)
+        relay = f' ws://127.0.0.1:{studio.teleop.cfg.relay_port}'
 
     @app.middleware('http')
     async def secure(request:Request, call_next):
@@ -283,12 +297,14 @@ def create_app(studio, port, auto_start=True):
             return PlainTextResponse('请双击 YAM Studio 启动或重新打开工作台。',403)
         elif request.method!='GET' and (request.headers.get('origin')!=origin or
                 not studio.token or request.headers.get('x-yam-token')!=studio.token):
+            if request.url.path.startswith('/api/teleop/'):
+                return JSONResponse(dict(ok=False, message='read-only window'), status_code=403)
             return PlainTextResponse('Read only',403)
         else:
             response=await call_next(request)
         response.headers.update({'Cache-Control':'no-store','X-Frame-Options':'DENY',
             'Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-            'Content-Security-Policy':f"default-src 'self'; connect-src 'self' ws://{host}; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
+            'Content-Security-Policy':f"default-src 'self'; connect-src 'self' ws://{host}{relay}; media-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
         return response
 
     @app.websocket('/ws')

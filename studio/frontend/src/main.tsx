@@ -1,6 +1,6 @@
 import {createRoot} from 'react-dom/client'
 import {useState,useEffect,Suspense,lazy} from 'react'
-import {Activity,AlertTriangle,Bot,Camera,Check,ChevronDown,ChevronUp,ChevronsUpDown,CircleHelp,Database,Focus,LayoutDashboard,Plus,Radio,Settings2,Terminal,Unplug,Wifi} from 'lucide-react'
+import {Activity,AlertTriangle,Bot,Camera,Check,ChevronDown,ChevronUp,ChevronsUpDown,CircleHelp,Database,Focus,Gamepad2,LayoutDashboard,Plus,Radio,Settings2,Terminal,Unplug,Wifi} from 'lucide-react'
 import {JointTargets} from './JointTargets'
 import {Cameras} from './Cameras'
 import {CameraSync} from './CameraSync'
@@ -8,12 +8,13 @@ import {ArmControls,Capture,Joints,teaching} from './Controls'
 import {canStopDuringWork,movingArm,devices,names,num,online,useStudio,views,type State,type Action} from './model'
 import {useLang,setLanguage,t} from './i18n'
 import {AutoCalibration} from './AutoCalibration'
+import {Teleop,type TeleopDataset} from './Teleop'
 import {Badge,Modal,Tabs} from './ui'
 import './style.css'
 import './i18n/layout.css'
 const Results=lazy(()=>import('./Library').then(m=>({default:m.Results})))
 const Library=lazy(()=>import('./Library').then(m=>({default:m.Library})))
-const nav=[['工作台','实时工作台',LayoutDashboard],['标定','手眼标定',Focus],['机械臂','机械臂状态',Bot],['数据','数据管理',Database],['设置','设备与诊断',Settings2]] as const
+const nav=[['工作台','实时工作台',LayoutDashboard],['标定','手眼标定',Focus],['机械臂','机械臂状态',Bot],['数据','数据管理',Database],['遥操作','遥操作',Gamepad2],['设置','设备与诊断',Settings2]] as const
 
 function Settings({s,act,locked,linked}:{s:State,act:Action,locked:boolean,linked:boolean}){
  return <div className="stack"><div className="two">
@@ -26,11 +27,13 @@ function Settings({s,act,locked,linked}:{s:State,act:Action,locked:boolean,linke
 }
 function App(){
  const {state:s,linked,locked,act,claim,toast,pending,endPending}=useStudio()
- const [page,go]=useState(0),[logs,expand]=useState(false),[adding,create]=useState(false),[name,edit]=useState('')
+ const [page,go]=useState(location.hash==='#teleop'?4:location.hash==='#data'?3:0),[logs,expand]=useState(false),[adding,create]=useState(false),[name,edit]=useState('')
  const lang=useLang()
  const [tab,display]=useState<'auto'|'manual'|'results'>('auto')
  const [help,tips]=useState(false)
  const [quit,setQuit]=useState(false)
+ const [sharedVideo,setSharedVideo]=useState(false)
+ const [teleopDataset,rememberTeleopDataset]=useState<TeleopDataset|null>(null)
  useEffect(()=>{
    function key(e:KeyboardEvent){
      if(e.code!=='KeyQ'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||endPending||!s||(locked&&!canStopDuringWork(s,linked))||!teaching(s)||s.teach==='stopping')return
@@ -54,7 +57,7 @@ function App(){
  const alert=!linked?'后台连接中断，状态未知。请现场核对双臂，正在重连。':s.teach==='fault'?(live?'驱动异常，另一臂可能仍在运行。请现场核实两臂状态。':'示教进程已退出，卸力未确认。核实两臂和网络后重新预检。'):!s.control?'另一个窗口正在控制设备。':''
  return <>
  <header className="topbar"><div className="brand"><svg viewBox="0 0 36 36" role="img" aria-label="YAM"><path fill="#4be6c4" d="M1 4h9l8 12-5 7zM26 4h9L16 33H7z"/></svg>YAM <em>Studio</em></div>
- <div className="row topstate"><Badge tone={linked&&s.connected?'green':'muted'}>{linked&&s.connected?'SSH 在线':'未连接'}</Badge><Badge tone={linked&&count===3?'green':'muted'}>相机 {linked?count:0}/3</Badge><Badge tone={linked&&live?'amber':'muted'}>{!linked?'状态未知':s.teach==='fault'?'示教异常':live?'补偿会话开启':'示教未启动'}</Badge></div>
+ {((page!==4&&!sharedVideo)||live)&&<div className="row topstate"><Badge tone={linked&&s.connected?'green':'muted'}>{linked&&s.connected?'SSH 在线':'未连接'}</Badge><Badge tone={linked&&count===3?'green':'muted'}>相机 {linked?count:0}/3</Badge><Badge tone={linked&&live?'amber':'muted'}>{!linked?'状态未知':s.teach==='fault'?'示教异常':live?'补偿会话开启':'示教未启动'}</Badge></div>}
  <div className="row push">{motion||sequencing?<button className="danger" disabled={!linked||!s.control} onClick={()=>act('halt')}>{sequencing?'暂停自动标定':motion==='left'?'暂停左臂运动':'暂停右臂运动'}</button>:null}{s.demo&&<b className="demo">模拟设备</b>}<span className="access">{s.control&&linked?'控制端':'只读端'}</span><label className="language" translate="no">
  <span>{lang==='en'?'Language':'语言'} ▾</span>
  <select aria-label={lang==='en'?'Language':'语言'} value={lang} onChange={e=>setLanguage(e.target.value==='zh'?'zh':'en')}>
@@ -66,7 +69,7 @@ function App(){
  <aside>{nav.map(([label,,Icon],i)=><button key={i} aria-current={page===i?'page':undefined} onClick={()=>{go(i);display('auto')}}><Icon/>{label}</button>)}</aside>
  <main>
  {alert&&<div className="warning"><AlertTriangle/>{alert}</div>}
- {linked&&!s.control&&s.canClaim&&<div className="row wrap"><button className="primary" disabled={!!motion||!!s.busy||['starting','stopping'].includes(s.teach)} onClick={claim}>在此窗口接管</button><small>{s.claimNotice||'原窗口转为只读，自动采集暂停，补偿状态不变。'}</small></div>}
+ {page!==4&&linked&&!s.control&&s.canClaim&&<div className="row wrap"><button className="primary" disabled={!!motion||!!s.busy||['starting','stopping'].includes(s.teach)} onClick={claim}>在此窗口接管</button><small>{s.claimNotice||'原窗口转为只读，自动采集暂停，补偿状态不变。'}</small></div>}
  {linked&&(!s.bundle||s.staleBackend||!import.meta.url.endsWith('/'+s.bundle))&&<div className="warning" role="alert">
  {lang==='en'?'Studio version mismatch. End teaching, exit Studio from the system tray, reopen it and use the new tab.':'页面与后台版本不一致。请结束示教，从系统托盘退出 Studio，再重新打开并使用新页面。'}
  {s.jointLimits&&<strong>J2 ≥ {s.jointLimits[1][0]}° · {s.speedLimit}°/s</strong>}</div>}
@@ -75,24 +78,26 @@ function App(){
  </button>}
  {live&&!sequencing&&!paused&&page!==0&&page!==2&&<button className="running" onClick={()=>go(2)}><Activity/>示教会话 · 查看双臂控制</button>}
  <div className="row between pagehead wrap"><h1>{nav[page][1]}</h1>
- <div className="row wrap">{!s.connected&&<button className="primary" disabled={locked||live} onClick={()=>act('connect')}><Wifi/>连接机器人</button>}
+ {page!==4&&<div className="row wrap">{!s.connected&&<button className="primary" disabled={locked||live} onClick={()=>act('connect')}><Wifi/>连接机器人</button>}
  <button className="dataset" onClick={()=>go(3)}><Database/><span translate="no">{active?.name||d.active||t('尚未选择任务')}</span><ChevronsUpDown/></button>
- {!(page===1&&tab==='auto')&&<button disabled={props.locked||d.auto||paused} onClick={openNew}><Plus/>新建任务</button>}</div></div>
+ {!(page===1&&tab==='auto')&&<button disabled={props.locked||d.auto||paused} onClick={openNew}><Plus/>新建任务</button>}</div>}</div>
  {page===1&&<div className="row wrap calibration-tabs">
  <Tabs<'auto'|'manual'|'results'> value={tab} set={display} options={[['auto','自动标定'],['manual','手动标定'],['results','标定结果']]}/>
  </div>}
  {page===1&&tab==='manual'&&<><div className="steps">{['设备检查','标定板检查','姿态采集','求解外参','精度验证'].map((t,i)=><div key={i} className={step>=i?'done':''}><span>{i<step?<Check/>:i+1}</span>{t}</div>)}</div>
  <div className="row between wrap guide"><p>{['先连接机器人，检查相机与关节反馈。','固定同一块标定板，避开遮挡和反光。','改变观察距离和倾斜方向，每腕推荐 20 个训练姿态、5 个全新验证姿态。','满足最少数量，可继续增加姿态或求解候选外参。','查看留出误差并完成独立深度核验。'][step]}</p></div></>}
+ {(page===0||page===4)&&<Teleop workspace={page===0} openTeleop={()=>go(4)} claim={claim} onShared={setSharedVideo} s={s} act={act} locked={props.locked} linked={linked} openSettings={()=>go(5)} lastDataset={teleopDataset} rememberDataset={rememberTeleopDataset}/>}
  <Suspense key={s.token} fallback={<p>正在载入…</p>}>
  {(page===0||(page===1&&tab==='manual'))&&<>
- <Cameras {...props}/>
+ {page!==0&&<Cameras {...props}/>}
  <div className="two work"><ArmControls {...props} details={()=>go(2)}/><Capture key={d.active} {...props} openNew={openNew} openResult={openResult}/></div>
  </>}
  {page===1&&tab==='auto'&&<div className="stack"><AutoCalibration s={s} act={act} locked={locked} linked={linked}/><Cameras {...props}/></div>}
  {page===1&&tab==='results'&&<Results s={s}/>}
  {page===2&&<div className="stack"><JointTargets {...props}/><ArmControls {...props} quit={quit} resetQuit={()=>setQuit(false)}/><Joints s={s} linked={linked}/></div>}
  {page===3&&<Library key={d.active} s={s} act={act} locked={props.locked} openNew={openNew}/>}
- {page===4&&<Settings linked={linked} s={s} act={act} locked={props.locked}/>}
+
+ {page===5&&<Settings linked={linked} s={s} act={act} locked={props.locked}/>}
  </Suspense>
  </main>
  <footer>{logs&&<pre>{s.logs.slice(-30).join('\n')||'暂无日志'}</pre>}<button onClick={()=>expand(!logs)}><Terminal/>运行日志{logs?<ChevronDown/>:<ChevronUp/>}<span>{!linked?'连接中断':s.busy||pending?'正在提交请求…':s.logs.at(-1)||'等待操作'}</span><code>{s.host}</code></button></footer>

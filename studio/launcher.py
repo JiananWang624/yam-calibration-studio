@@ -1,4 +1,4 @@
-﻿"""Windows tray and loopback server. Duplicate launches reopen the existing station."""
+﻿"""Loopback server with a Windows tray or a Linux foreground session."""
 import argparse
 import ctypes
 import json
@@ -6,15 +6,21 @@ import os
 from pathlib import Path
 import socket
 import sys
+from tempfile import NamedTemporaryFile
 import threading
 import time
 import traceback
 import urllib.request
 import webbrowser
 
-HOME = Path(os.environ['LOCALAPPDATA'])/'YAM'
-HOME.mkdir(exist_ok=True)
+WINDOWS = sys.platform == 'win32'
+if WINDOWS:
+    HOME = Path(os.environ['LOCALAPPDATA'])/'YAM'
+else:
+    from studio.linux import STATE_HOME as HOME
+
 if sys.stdout is None:
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
     sys.stdout = sys.stderr = (HOME/'studio.log').open('a',encoding='utf8',buffering=1)
 
 
@@ -32,45 +38,101 @@ def icon_image():
 
 def main():
     parser=argparse.ArgumentParser()
+    parser.add_argument('--teleop-page', action='store_true', help='Open the Teleop workspace directly')
     parser.add_argument('--demo', action='store_true')
     parser.add_argument('--headless',action='store_true')
     parser.add_argument('--offline',action='store_true')
+    parser.add_argument('--teleop-local', action='store_true',
+                        help='Run KARMA on this robot PC without SSH')
+    if not WINDOWS:
+        parser.add_argument('--enable-teaching', action='store_true',
+                            help='Prompt for the robot sudo password on this terminal')
     args=parser.parse_args()
-    port=8767 if args.demo else 8766
+    if not WINDOWS and args.enable_teaching and (args.demo or not sys.stdin.isatty()):
+        parser.error('--enable-teaching requires a terminal and real-station mode')
+    HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
+    port=8767 if args.demo else 8768 if args.teleop_page else 8766
+    fragment='#teleop' if args.teleop_page else ''
     base=f'http://127.0.0.1:{port}'
     state=HOME/f'studio-{port}.json'
     sock=socket.socket()
-    sock.setsockopt(socket.SOL_SOCKET,socket.SO_EXCLUSIVEADDRUSE,1)
+    option = socket.SO_EXCLUSIVEADDRUSE if WINDOWS else socket.SO_REUSEADDR
+    sock.setsockopt(socket.SOL_SOCKET,option,1)
     try:
         sock.bind(('127.0.0.1',port))
+        sock.listen()
     except OSError:
         sock.close()
         for _ in range(40):
             try:
                 with urllib.request.urlopen(base+'/health',timeout=.4) as reply:
                     if reply.read(60)==b'YAM Studio':
+                        if not WINDOWS and args.enable_teaching:
+                            parser.error('Stop the running Studio before enabling teaching.')
                         key=json.loads(state.read_text())['key']
-                        webbrowser.open(base+'/open?key='+key)
+                        if WINDOWS or not args.headless:
+                            webbrowser.open(base+'/open?key='+key+fragment)
                         return
             except (OSError,ValueError,KeyError):
                 pass
             time.sleep(.25)
-        raise RuntimeError(f'本机端口 {port} 被占用，请检查 YAM Studio 托盘。')
+        raise RuntimeError(f'本机端口 {port} 被占用，请检查正在运行的 YAM Studio。')
 
     import uvicorn
     from studio.server import ROOT, Studio, create_app, launch
     if not (ROOT/'studio/frontend/dist/index.html').is_file():
-        raise RuntimeError('缺少前端构建，请先运行 studio/setup.ps1')
-    owner=Studio(args.demo)
-    state.write_text(json.dumps(dict(pid=os.getpid(),key=owner.key)))
+        setup = 'studio/setup.ps1' if WINDOWS else 'studio/setup.sh'
+        raise RuntimeError(f'缺少前端构建，请先运行 {setup}')
+    cleanup = None
+    config = None
+    if args.demo and not WINDOWS:
+        from tests.fake_karma import demo_config
+        config, cleanup = demo_config(ROOT/'demo-datasets')
+    elif args.teleop_local and not args.demo:
+        from studio.teleop import Config
+        config = Config(runtime='local')
+    owner=Studio(args.demo, teleop_config=config)
+    if not WINDOWS and args.enable_teaching:
+        from getpass import getpass
+        password = getpass('Robot sudo password: ')
+        if not password or '\r' in password or '\n' in password:
+            parser.error('Enter a nonempty robot sudo password')
+        owner.devices.teach_password = password.encode()
+        del password
     app=create_app(owner,port,not args.offline)
     server=uvicorn.Server(uvicorn.Config(app,host='127.0.0.1',port=port,access_log=False,
                                         proxy_headers=False,log_level='warning',ws='websockets-sansio',
                                         timeout_graceful_shutdown=4))
     def display(*_):
-        webbrowser.open(base+'/open?key='+owner.key)
+        if not webbrowser.open(base+'/open?key='+owner.key+fragment) and not WINDOWS:
+            print('Could not open a browser. Rerun the launcher from a desktop session.', file=sys.stderr)
+
+    def display_when_ready():
+        while not server.started and not server.should_exit:
+            time.sleep(.1)
+        if server.started:
+            display()
+
     tray=None
-    if not args.headless:
+    if not WINDOWS:
+        def finish():
+            try:
+                if owner.close():
+                    server.should_exit=True
+                else:
+                    print('End teaching and wait for device operations before exiting Studio.', file=sys.stderr)
+            except Exception as error:
+                print(f'Unable to close Studio: {error}', file=sys.stderr)
+
+        # Keep the console heartbeat alive until the same close checks as the Windows tray pass.
+        def stop_foreground(signum, frame):
+            launch(finish)
+
+        server.handle_exit = stop_foreground
+        if not args.headless:
+            launch(display_when_ready)
+        print(f'YAM Studio running at {base}. Press Ctrl+C to exit.', flush=True)
+    elif not args.headless:
         import pystray
         def finish(icon,*_):
             try:
@@ -87,10 +149,7 @@ def main():
             pystray.MenuItem('退出工作台',finish)))
         def setup(icon):
             icon.visible=True
-            while not server.started and not server.should_exit:
-                time.sleep(.1)
-            if server.started:
-                display()
+            display_when_ready()
         def notify(info):
             title=name+' · '+{'off':'示教关闭','starting':'启动中','running':'双臂补偿运行中',
                             'stopping':'退出中','fault':'请检查设备'}[info['teach']]
@@ -107,10 +166,19 @@ def main():
         # Win32 pystray.run_detached creates a non-daemon thread which can
         # outlive a fully closed server. Only the server owns app lifetime.
         threading.Thread(target=tray.run,kwargs={'setup':setup},daemon=True).start()
+    state_data = json.dumps(dict(pid=os.getpid(),key=owner.key))
+    if WINDOWS:
+        state.write_text(state_data)
+    else:
+        with NamedTemporaryFile(mode='w',dir=HOME,delete=False) as pending:
+            pending.write(state_data)
+        Path(pending.name).replace(state)
     try:
         server.run(sockets=[sock])
     finally:
         server.should_exit=True
+        if cleanup:
+            cleanup()
         if tray:
             tray.stop()
         if state.exists() and json.loads(state.read_text()).get('pid')==os.getpid():
@@ -118,10 +186,13 @@ def main():
 
 
 if __name__=='__main__':
-    try:
+    if not WINDOWS:
         main()
-    except Exception as e:
-        traceback.print_exc()
-        if '--headless' in sys.argv:
-            raise
-        ctypes.windll.user32.MessageBoxW(None, str(e)+'\n'+str(HOME/'studio.log'),'YAM Studio',16)
+    else:
+        try:
+            main()
+        except Exception as e:
+            traceback.print_exc()
+            if '--headless' in sys.argv:
+                raise
+            ctypes.windll.user32.MessageBoxW(None, str(e)+'\n'+str(HOME/'studio.log'),'YAM Studio',16)

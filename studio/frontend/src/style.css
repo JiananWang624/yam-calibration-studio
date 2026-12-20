@@ -182,3 +182,40 @@ select{padding:7px 10px;border:1px solid var(--edge);background:#1b2836;color:va
 .target-preview{grid-template-columns:26px repeat(3,1fr)}
 .target-preview>span{color:var(--soft)}
 @media(max-width:540px){.target-line{grid-template-columns:20px 50px minmax(0,1fr) 72px;gap:4px}.target-line small{font-size:10px}.target-line .row{gap:2px}.target-line code{font-size:11px}.topbar:has(.danger) .demo,.topbar:has(.danger) .icon{display:none}}
+
+.teleop .red {color:#ffaaa9}
+.teleop .teleop-link-lost {margin:0;background:#41242c;border-color:#83434a;color:#ffaaa9}
+.teleop-foldout h2 {width:100%}
+.teleop-foldout h2>button {width:100%;padding:3px 0;border:0;background:none;color:inherit;font-size:inherit;font-weight:inherit}
+.teleop-foldout ol {margin-top:12px}
+.teleop-checklist {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;list-style:none}
+.teleop-checklist>li {padding:12px;border:1px solid var(--edge);border-radius:10px;background:#101822}
+.teleop-spec {margin:10px 0}
+.teleop-spec dt {color:var(--soft)}
+.teleop-spec dd {text-align:right;overflow-wrap:anywhere}
+.teleop-detail {display:block;margin-bottom:8px;overflow-wrap:anywhere}
+.teleop-session {gap:12px 24px;margin-bottom:8px}
+.teleop-stop {margin-left:auto;padding-left:20px;border-left:1px solid var(--edge)}
+.teleop-pause {background:#39331d;color:#ffdf79;border-color:#796531}
+.teleop-pause:hover:not(:disabled) {background:#4a4021;border-color:#b19542}
+.teleop-home {background:#382c20;color:#ffbd75;border-color:#785434}
+.teleop-home:hover:not(:disabled) {background:#4b3524;border-color:#b37d49}
+.teleop-confirm {display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+.teleop-confirm input {margin-top:2px}
+.teleop-frame video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.teleop-joints {white-space:normal}
+.teleop-joints td,.teleop-joints th {padding:6px}
+.teleop-quest {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:center}
+.teleop-quest svg {width:100%;background:#101822;border:1px solid var(--edge);border-radius:10px}
+.quest-shell {fill:#d2dce6;stroke:#8196ab;stroke-width:2}
+.quest-ring {fill:none;stroke:#b8c8d9;stroke-width:13}
+.quest-button {fill:#213041;stroke:#6b859d;stroke-width:1.5}
+.quest-face {fill:var(--fg);color:var(--fg);font-size:11px;font-weight:600}
+.quest-leaders,.quest-vibration {fill:none;stroke:#53dec1;stroke-width:1.5}
+.quest-markers circle {fill:#173439;stroke:#53dec1}
+.quest-markers text,.quest-hands {fill:var(--fg);font-size:15px}
+.teleop-quest-notes {display:grid;gap:8px}
+.teleop-quest-notes li {display:flex;gap:10px;align-items:start}
+@media(max-width:1120px) {.teleop-checklist {grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px) {.teleop-quest,.teleop-checklist {grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px) {.teleop-stop {padding-left:0;border:0}}

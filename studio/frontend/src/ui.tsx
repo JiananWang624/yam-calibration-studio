@@ -10,7 +10,7 @@ export function Tabs<T extends string>({options,value,set,disabled=false}:{optio
 export function Badge({tone='muted',children}:{tone?:string,children:ReactNode}){
  return <span className={'badge '+tone}><i className="dot"/>{children}</span>
 }
-export function Switch({checked,toggle,label,disabled=false}:{checked:boolean,toggle:()=>void,label:string,disabled?:boolean}){
- return <button disabled={disabled} className="switch" role="switch" aria-checked={checked} onClick={toggle}><span/>{label}</button>
+export function Switch({checked,toggle,label,ariaLabel,disabled=false}:{checked:boolean,toggle:()=>void,label:string,ariaLabel?:string,disabled?:boolean}){
+ return <button disabled={disabled} className="switch" role="switch" aria-label={ariaLabel} aria-checked={checked} onClick={toggle}><span/>{label}</button>
 }
 

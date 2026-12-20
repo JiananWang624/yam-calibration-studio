@@ -631,7 +631,7 @@ def main(channel, dry=False):
     import fcntl
     import socket
     if socket.gethostname() != 'taco-Amd-Am5' or os.isatty(0):
-        raise RuntimeError('Use the Windows teach console')
+        raise RuntimeError('Use the Studio teach console')
     with open(Path.home()/'.yam-teach.lock', 'a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         check_links()

@@ -1,3 +1,4 @@
+import {Recordings} from './Recordings'
 import {useLang,t} from './i18n'
 import {lazy,Suspense,useEffect,useRef,useState} from 'react'
 import {ClipboardCopy,Download,FolderOpen,Plus} from 'lucide-react'
@@ -120,6 +121,7 @@ export function Library({s,act,locked,openNew}:{s:State,act:Action,locked:boolea
  const d=s.data,off=locked||d.auto||!!s.sequence?.active
  const tasks=d.datasets.filter(x=>!!x.trashed===trash)
  return <div className="stack">
+ {!s.demo&&<Recordings/>}
  <article className="panel"><header className="row between"><h2><FolderOpen/>标定任务</h2><button onClick={()=>toggle(!trash)}>{trash?(en?'All tasks':'全部任务'):(en?'Trash':'回收站')}</button><button disabled={off} onClick={openNew}><Plus/>新建任务</button></header>
  <div className="scroll"><table><thead><tr><th>任务 / 时间</th><th>左腕</th><th>顶部</th><th>右腕</th><th>状态</th><th>操作</th></tr></thead>
  <tbody>{tasks.map(ds=><tr key={ds.id}><td><b translate="no">{ds.name}</b><br/><small>{ds.created}</small></td>{views.map(k=><td key={k}>{num(ds.counts,k,'train')} 训练 · {num(ds.counts,k,'holdout')} 验证</td>)}<td>{ds.solved?'已求解':'采集中'}</td><td>{trash?<button disabled={off} onClick={()=>act('restore',{id:ds.id,confirmed:true})}>{en?'Restore':'恢复'}</button>:ds.id===d.active?<Badge tone="green">当前任务</Badge>:<button disabled={off} onClick={()=>set(ds)}>打开任务</button>} <button className="danger" disabled={off} onClick={()=>{type('');select(ds)}}>{trash?(en?'Delete forever':'永久删除'):(en?'Delete':'删除')}</button></td></tr>)}</tbody></table></div>

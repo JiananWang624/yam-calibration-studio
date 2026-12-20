@@ -1,0 +1,1737 @@
+diff --git a/src/openpi_control/cli.py b/src/openpi_control/cli.py
+index 28e2785..bb215d0 100644
+--- a/src/openpi_control/cli.py
++++ b/src/openpi_control/cli.py
+@@ -2249,6 +2249,8 @@ def _command_collect(args: argparse.Namespace, log_path: Path) -> int:
+         raise ConfigurationError(f"--port must be between 1 and 65535, got {args.port}")
+     if args.relay_port <= 0 or args.relay_port > 65535:
+         raise ConfigurationError(f"--relay-port must be between 1 and 65535, got {args.relay_port}")
++    if not 0 <= args.console_port <= 65535:
++        raise ConfigurationError("--console-port must be between 0 and 65535")
+     _validate_external_transport(args)
+     if args.quest_transport == "lan" and args.open_quest:
+         raise ConfigurationError("--open-quest is only available with --quest-transport usb")
+@@ -2341,6 +2343,9 @@ def _command_collect(args: argparse.Namespace, log_path: Path) -> int:
+         ssl_keyfile=args.ssl_keyfile,
+         ssl_certfile=args.ssl_certfile,
+         quest_url=args.quest_url,
++        console_port=args.console_port,
++        console_log_dir=args.console_log_dir,
++        quest_episode_buttons=args.quest_episode_buttons == "on",
+     )
+     print(f"log: {log_path}")
+     return status
+@@ -2370,6 +2375,9 @@ def run_record(
+     mesh_dir: Path | None = None,
+     backend_factory: Callable[[RigArm], ArmBackend] | None = None,
+     stop: threading.Event | None = None,
++    console_port: int = 0,
++    console_log_dir: Path = Path("logs"),
++    quest_episode_buttons: bool = False,
+ ) -> int:
+     """Record teleoperated episodes from a rig into a LeRobot dataset.
+ 
+@@ -2411,8 +2419,23 @@ def run_record(
+     source = None
+     scene = None
+     camera_panel = None
++    console_server = None
++    console_status = None
++    record_options = {}
+     status = 0
+     try:
++        if console_port:
++            from .console_control import (
++                ConsoleCommandQueue,
++                ConsoleControlServer,
++                ConsoleStatus,
++                ConsoleTeleopSource,
++            )
++
++            limits = joint_limits(rig)
++            record_options["command_limits"] = limits
++            commands = ConsoleCommandQueue(console_log_dir)
++            console_server = ConsoleControlServer(commands, console_port)
+         shapes = record_mod.camera_shapes(cameras)
+ 
+         if visualize:
+@@ -2452,6 +2475,7 @@ def run_record(
+             vr_url=vr_url,
+             vr_kit=vr_kit,
+             yam_xml=yam_xml,
++            emit_episode_events=not console_port or quest_episode_buttons,
+         )
+         print(f"  teleop   {source.describe()}")
+ 
+@@ -2469,10 +2493,20 @@ def run_record(
+                 image_writer_threads=4 * len(cameras),
+             )
+             print(f"  dataset  {repo_id} at {sink.root}")
++        if console_server is not None:
++            source = ConsoleTeleopSource(source, commands, command_limits=limits)
++            console_status = ConsoleStatus(
++                source, cameras=cameras, dataset_root=None if dry_run else sink.root,
++                task=task, server_ok=lambda: console_server.alive,
++            )
++            console_server.start(console_status)
++            record_options["on_event"] = console_status.on_event
++            print(f"  console  http://127.0.0.1:{console_port} · log {commands.log_path}")
+         print(f"  schema   {len(state_names)}-dim state/action, {len(shapes)} camera(s)")
+         print(f"  task     {task!r}")
+         print()
+-        if teleop == "vr":
++        quest_buttons = teleop == "vr" and (not console_port or quest_episode_buttons)
++        if quest_buttons:
+             print("  EPISODE CONTROLS")
+             print("    Right B   start / restart the current episode")
+             print("    Left Y    save the current episode")
+@@ -2481,6 +2515,8 @@ def run_record(
+         print()
+ 
+         def update_visualization(states: Mapping[str, object | None]) -> None:
++            if console_status is not None:
++                console_status.on_tick(states)
+             if scene is not None:
+                 for name, state in states.items():
+                     if state is not None:
+@@ -2497,12 +2533,13 @@ def run_record(
+             fps=fps,
+             num_episodes=num_episodes,
+             stop=stop,
+-            on_tick=update_visualization if scene is not None else None,
++            on_tick=update_visualization if scene is not None or console_status is not None else None,
+             episode_controls=(
+                 record_mod.EpisodeControlHints(start="Right B", save="Left Y")
+-                if teleop == "vr"
++                if quest_buttons
+                 else None
+             ),
++            **record_options,
+         )
+         print(f"\n{result.summary()}")
+         if result.episodes == 0:
+@@ -2518,6 +2555,8 @@ def run_record(
+         if session is not None:
+             failures = power_down(session, live_arms, park=park)
+             status = status or (1 if failures else 0)
++        if console_server is not None:
++            console_server.close()
+ 
+     if push_to_hub and not dry_run and status == 0:
+         print(f"pushing {repo_id} to the Hub ({'private' if private else 'public'}) ...")
+@@ -2562,6 +2601,9 @@ def run_collect(
+     quest_url: str | None = None,
+     backend_factory: Callable[[RigArm], ArmBackend] | None = None,
+     stop: threading.Event | None = None,
++    console_port: int = 8450,
++    console_log_dir: Path = Path("logs"),
++    quest_episode_buttons: bool = False,
+ ) -> int:
+     """Collect Quest demonstrations with one shared camera capture.
+ 
+@@ -2624,6 +2666,9 @@ def run_collect(
+                 mesh_dir=mesh_dir,
+                 backend_factory=backend_factory,
+                 stop=stop,
++                console_port=console_port,
++                console_log_dir=console_log_dir,
++                quest_episode_buttons=quest_episode_buttons,
+             )
+     finally:
+         cameras_mod.close_readers(cameras)
+@@ -2710,6 +2755,7 @@ def _build_teleop_source(
+     vr_url: str | None,
+     vr_kit: Path | None,
+     yam_xml: str | None,
++    emit_episode_events: bool = True,
+ ):  # noqa: ANN202 - a TeleopSource
+     from . import record as record_mod
+ 
+@@ -2725,6 +2771,7 @@ def _build_teleop_source(
+             ws_url=vr_url or DEFAULT_WS_URL,
+             kit_path=vr_kit,
+             model_path=yam_xml,
++            emit_episode_events=emit_episode_events,
+         )
+     raise ConfigurationError(f"unknown teleop source {teleop!r}; use 'vr' or 'hold'")
+ 
+@@ -3725,6 +3772,18 @@ def main(argv: list[str] | None = None) -> int:
+         help="end after this many saved episodes (0 = until ctrl-c)",
+     )
+     collect.add_argument("--root", type=Path, default=None, help="local dataset root")
++    collect.add_argument(
++        "--console-port", type=int, default=8450,
++        help="loopback operator control port (default: 8450, 0 disables the console)",
++    )
++    collect.add_argument(
++        "--console-log-dir", type=Path, default=Path("logs"),
++        help="operator console JSONL directory (default: logs)",
++    )
++    collect.add_argument(
++        "--quest-episode-buttons", choices=("on", "off"), default="off",
++        help="enable Quest recording buttons in console mode (default: off)",
++    )
+     collect.add_argument("--yam-xml", default=None, help="YAM MJCF the VR IK loads")
+     collect.add_argument("--vr-url", default=None, help="override the relay WebSocket URL")
+     collect.add_argument(
+diff --git a/src/openpi_control/console_control.py b/src/openpi_control/console_control.py
+new file mode 100644
+index 0000000..df8d160
+--- /dev/null
++++ b/src/openpi_control/console_control.py
+@@ -0,0 +1,613 @@
++"""Loopback control for a Quest recording session."""
++
++from __future__ import annotations
++
++import json
++import logging
++import math
++import threading
++import time
++from collections import deque
++from dataclasses import dataclass, replace
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
++from time import perf_counter
++from typing import TYPE_CHECKING
++
++from .exceptions import ConfigurationError
++from .record import (
++    DEFAULT_MAX_STATE_AGE_S,
++    ArmTarget,
++    EpisodeEvent,
++    TeleopStep,
++    to_dataset_gripper,
++)
++
++if TYPE_CHECKING:
++    from collections.abc import Callable, Mapping, Sequence
++    from pathlib import Path
++
++    import numpy as np
++
++    from .teleop_vr import QuestTeleopSource
++    from .types import ArmState
++
++
++_EPISODE_COMMANDS = {
++    event.value: event for event in (EpisodeEvent.START, EpisodeEvent.SAVE, EpisodeEvent.DISCARD)
++}
++_CAMERAS = ("top", "left_wrist", "right_wrist")
++_HANDS = ("left", "right")
++_ARM_SELECTIONS = (*_HANDS, "both")
++logger = logging.getLogger(__name__)
++
++
++@dataclass(frozen=True)
++class ConsoleCommand:
++    name: str
++    seq: int
++    task: str | None
++    arm: str = "both"
++
++
++class ConsoleCommandQueue:
++    """Queue commands at HTTP speed and apply them only on record ticks."""
++
++    def __init__(self, log_dir: Path) -> None:
++        log_dir.mkdir(parents=True, exist_ok=True)
++        self.log_path = log_dir / f"console-{time.time_ns()}.jsonl"
++        self.log_path.touch(exist_ok=False)
++        self._lock = threading.Lock()
++        self._motion: deque[ConsoleCommand] = deque()
++        self._episodes: deque[ConsoleCommand] = deque()
++        self._seq = 0
++        self.seq_last = 0
++        self.resume_block_reason: str | None = None
++        self.console_error: str | None = None
++        self._error_lock = threading.Lock()
++        self._reported_errors: set[str] = set()
++        self._counts = dict.fromkeys(("started", "saved", "discarded"), 0)
++
++    def _log(self, kind: str, name: str, seq: int, result: str, **details: object) -> None:
++        entry = dict(
++            t=time.time(), kind=kind, name=name, seq=seq, result=result, **self._counts, **details
++        )
++        try:
++            with self.log_path.open("a", encoding="utf-8") as stream:
++                stream.write(json.dumps(entry, ensure_ascii=True) + "\n")
++        except OSError as error:
++            self.report_error(error)
++
++    def report_error(self, error: Exception) -> None:
++        message = f"{type(error).__name__}: {error}"
++        with self._error_lock:
++            self.console_error = message
++            if message in self._reported_errors:
++                return
++            self._reported_errors.add(message)
++        try:
++            logger.error("Console error: %s", message, exc_info=error)
++        except Exception:
++            # A failing runtime log handler must also leave the recorder running.
++            pass
++
++    def submit(
++        self, payload: object, *, check: Callable[[ConsoleCommand], str | None],
++    ) -> dict:
++        with self._lock:
++            self._seq += 1
++            seq = self._seq
++            data = payload if isinstance(payload, dict) else {}
++            name = data.get("cmd")
++            task = data.get("task")
++            client_id = data.get("id")
++            arm = data.get("arm", "both")
++            reason = None
++            if not isinstance(name, str):
++                reason = "invalid_command"
++            elif name not in _EPISODE_COMMANDS and name not in ("pause", "resume", "home"):
++                reason = "unknown_command"
++            elif (
++                ("arm" in data and (name != "home" or arm not in _ARM_SELECTIONS))
++                or ("task" in data and name != "start")
++                or (task is not None and not isinstance(task, str))
++                or ("id" in data and not isinstance(client_id, str))
++            ):
++                reason = "invalid_command"
++            else:
++                command = ConsoleCommand(name, seq, task, arm)
++                reason = check(command)
++                if name == "resume" and reason is not None:
++                    self.resume_block_reason = reason
++            self._log(
++                "command", name if isinstance(name, str) else "", seq,
++                reason or "queued", task=task if isinstance(task, str) else None,
++                id=client_id if isinstance(client_id, str) else None,
++                arm=arm if name == "home" and arm in _ARM_SELECTIONS else None,
++            )
++            if reason is None:
++                queue = self._episodes if name in _EPISODE_COMMANDS else self._motion
++                queue.append(command)
++            else:
++                self.seq_last = max(self.seq_last, seq)
++            return {"accepted": reason is None, "reason": reason, "seq": seq}
++
++    def take_tick(self) -> tuple[tuple[ConsoleCommand, ...], ConsoleCommand | None]:
++        with self._lock:
++            motion = tuple(self._motion)
++            self._motion.clear()
++            event = self._episodes.popleft() if self._episodes else None
++            for command in motion + ((event,) if event is not None else ()):
++                self.seq_last = max(self.seq_last, command.seq)
++            return motion, event
++
++    def transition(
++        self, name: str, seq: int = 0, result: str = "applied",
++        *, counts: dict | None = None, **details: object,
++    ) -> None:
++        with self._lock:
++            if name in ("resumed", "home_started", "home_finished", "home_interrupted"):
++                self.resume_block_reason = None
++            elif name == "resume_ignored":
++                self.resume_block_reason = result
++            if counts is not None:
++                self._counts = counts
++            self._log("transition", name, seq, result, **details)
++
++
++@dataclass
++class _HomeRamp:
++    seq: int
++    start: dict[str, ArmTarget]
++    rest: dict[str, tuple[float, ...]]
++    started_at: float
++    duration_s: float
++    return_to_paused: bool
++    progress: float = 0.0
++    final_sent: bool = False
++
++
++class ConsoleTeleopSource:
++    """Hold the last confirmed commands independently of the HTTP service."""
++
++    def __init__(
++        self, inner: QuestTeleopSource, commands: ConsoleCommandQueue, *,
++        command_limits: Mapping[str, tuple[np.ndarray, np.ndarray]] | None = None,
++    ) -> None:
++        self.inner = inner
++        self.commands = commands
++        self.command_limits = command_limits
++        self.paused_since: float | None = None
++        self.commanded: dict[str, ArmTarget] = {}
++        self.episode_seq = 0
++        self._ignore_quest_edge = False
++        self._hold: dict[str, ArmTarget] = {}
++        self._home: _HomeRamp | None = None
++
++    def describe(self) -> str:
++        return self.inner.describe()
++
++    def close(self) -> None:
++        self.interrupt_home("source_closed")
++        self.inner.close()
++
++    def poll(self, states: Mapping[str, ArmState | None]) -> TeleopStep:
++        motion, episode = self.commands.take_tick()
++        now = perf_counter()
++        handoff = None
++        for command in motion:
++            if command.name == "pause":
++                self._pause(command.seq, states, now)
++                continue
++            reason = self.motion_block_reason(command, states)
++            if reason is None and command.name == "home":
++                reason = self._start_home(command, states, now)
++            elif reason is None:
++                handoff = self._seed_step(states, self._hold)
++                if handoff is not None:
++                    self.paused_since = None
++                    self.commands.transition("resumed", command.seq)
++                else:
++                    reason = "state_unavailable"
++            if reason is not None:
++                self.commands.transition(f"{command.name}_ignored", command.seq, reason)
++
++        if self._home is not None:
++            step = self._advance_home(states, now)
++        elif self.paused_since is not None:
++            step = TeleopStep(targets=dict(self._hold))
++        elif handoff is not None:
++            step = handoff
++        else:
++            step = self.inner.poll(states)
++            if step.event is not EpisodeEvent.NONE:
++                ignored = episode is not None or self._ignore_quest_edge
++                self.commands.transition(
++                    "quest_episode", result="ignored" if ignored else "applied",
++                    event=step.event.value, superseded_by=episode.seq if episode else None,
++                )
++                if ignored:
++                    step = replace(step, event=EpisodeEvent.NONE)
++            self._ignore_quest_edge = False
++        self.episode_seq = episode.seq if episode is not None else 0
++        if episode is not None:
++            step = replace(step, event=_EPISODE_COMMANDS[episode.name], task=episode.task)
++        return step
++
++    def motion_block_reason(
++        self, command: ConsoleCommand, states: Mapping[str, ArmState | None] | None = None,
++    ) -> str | None:
++        """Check at submission for feedback and again on the control tick."""
++        if command.name not in ("home", "resume"):
++            return None
++        if self._home is not None:
++            return "homing"
++        if any(self.inner.grip_levels().values()) and not (command.name == "home" and self._xr_stale()):
++            return "grips_held"
++        if command.name == "resume" and self.paused_since is None:
++            return "not_paused"
++        if command.name == "home" and not self._selected_arms(command.arm):
++            return "state_unavailable"
++        if states is None:
++            return None
++        if not self._fresh_states(states):
++            return "state_unavailable"
++        if command.name == "resume" and not self._states_within_limits(states):
++            return "state_out_of_bounds"
++        return None
++
++    def _xr_stale(self) -> bool:
++        age = self.inner.xr_frame_age_s()
++        return age is not None and age > 2.0
++
++    def _selected_arms(self, arm: str) -> tuple[str, ...]:
++        return tuple(name for name in self.inner.arm_names if arm in ("both", name))
++
++    def _fresh_states(self, states: Mapping[str, ArmState | None]) -> bool:
++        for name in self.inner.arm_names:
++            state = states.get(name)
++            if state is None or not state.is_fresh(DEFAULT_MAX_STATE_AGE_S):
++                return False
++        return True
++
++    def _within_limits(self, name: str, positions: Sequence[float] | np.ndarray) -> bool:
++        if len(positions) != self.inner.arm_dofs:
++            return False
++        if self.command_limits is None:
++            return all(math.isfinite(value) for value in positions)
++        lower, upper = self.command_limits[name]
++        return all(lo <= value <= hi for lo, value, hi in zip(lower, positions, upper, strict=True))
++
++    def _states_within_limits(self, states: Mapping[str, ArmState | None]) -> bool:
++        for name in self.inner.arm_names:
++            state = states[name]
++            assert state is not None  # checked for freshness
++            if not self._within_limits(name, state.joints.position_rad):
++                return False
++        return True
++
++    def _measured_targets(
++        self, states: Mapping[str, ArmState | None], frozen: Mapping[str, ArmTarget],
++    ) -> dict[str, ArmTarget]:
++        targets = {}
++        for name in self.inner.arm_names:
++            state = states[name]
++            assert state is not None  # checked for freshness
++            previous = frozen.get(name)
++            effector = previous.effector if previous is not None else None
++            if effector is None and state.effector is not None:
++                effector = float(state.effector.position)
++            targets[name] = ArmTarget(tuple(state.joints.position_rad), effector)
++        return targets
++
++    def _seed_step(
++        self, states: Mapping[str, ArmState | None], frozen: Mapping[str, ArmTarget],
++    ) -> TeleopStep | None:
++        effector = {
++            name: target.effector for name, target in frozen.items()
++            if target.effector is not None
++        }
++        if not self.inner.seed_from(states, effector=effector):
++            return None
++        # Command the measured seed pose before stepping IK again. A new XR
++        # frame may have arrived since the last grip check.
++        self._ignore_quest_edge = True
++        return TeleopStep(targets=self._measured_targets(states, frozen))
++
++    def _pause(self, seq: int, states: Mapping[str, ArmState | None], now: float) -> None:
++        if self.paused_since is not None:
++            self.commands.transition("pause_ignored", seq, "already_paused")
++            return
++        if self._home is not None:
++            if self._fresh_states(states):
++                self._hold = self._home_targets(self._home, now)
++            else:
++                self._hold = dict(self.commanded)
++            self.interrupt_home("pause", by_seq=seq)
++        else:
++            self._hold = dict(self.commanded)
++        self.paused_since = time.time()
++        self.commands.transition("paused", seq)
++
++    def _start_home(
++        self, command: ConsoleCommand, states: Mapping[str, ArmState | None], now: float,
++    ) -> str | None:
++        names = self._selected_arms(command.arm)
++        rest = {name: self.inner.rest_pose(name) for name in names}
++        # The first HOME can arrive before the recorder has sent any commands.
++        start = self._measured_targets(states, self.commanded)
++        for name, target in self.commanded.items():
++            start[name] = replace(start[name], position_rad=target.position_rad)
++        if any(not self._within_limits(name, pose) for name, pose in rest.items()) or any(
++            not self._within_limits(name, target.position_rad) for name, target in start.items()
++        ):
++            return "state_out_of_bounds"
++        # A sleeping headset retains its last button snapshot. Never hand
++        # control back automatically after HOME initiated without live XR.
++        offline = self._xr_stale()
++        if not offline and any(self.inner.grip_levels().values()):
++            return "grips_held"
++        self._home = _HomeRamp(
++            command.seq, start, rest, now, max(1e-3, self.inner.rest_ramp_duration_s),
++            return_to_paused=offline or self.paused_since is not None,
++        )
++        self.paused_since = None
++        self.commands.transition(
++            "home_started", command.seq, arms=list(rest),
++            return_to_paused=self._home.return_to_paused,
++        )
++        return None
++
++    def _home_targets(self, home: _HomeRamp, now: float) -> dict[str, ArmTarget]:
++        home.progress = min(1.0, (now - home.started_at) / home.duration_s)
++        targets = dict(home.start)
++        for name, rest in home.rest.items():
++            start = home.start[name]
++            position = rest if home.progress == 1 else tuple(
++                initial + home.progress * (goal - initial)
++                for initial, goal in zip(start.position_rad, rest, strict=True)
++            )
++            targets[name] = replace(start, position_rad=position)
++        return targets
++
++    def note_commands(self, targets: Mapping[str, ArmTarget]) -> None:
++        for name, target in targets.items():
++            previous = self.commanded.get(name)
++            if previous is not None and target.effector is None:
++                target = replace(target, effector=previous.effector)
++            self.commanded[name] = target
++        home = self._home
++        if home is not None and home.progress == 1 and targets:
++            home.final_sent = True
++
++    def _advance_home(self, states: Mapping[str, ArmState | None], now: float) -> TeleopStep:
++        home = self._home
++        assert home is not None
++        if home.final_sent:
++            step = None
++            if home.return_to_paused:
++                self._hold = dict(self.commanded)
++                self.paused_since = time.time()
++                step = TeleopStep(targets=dict(self._hold))
++            elif self._fresh_states(states) and self._states_within_limits(states):
++                step = self._seed_step(states, home.start)
++            if step is not None:
++                self._home = None
++                self.commands.transition(
++                    "home_finished", home.seq, arms=list(home.rest),
++                    return_to_paused=home.return_to_paused,
++                )
++                return step
++        return TeleopStep(targets=self._home_targets(home, now))
++
++    def interrupt_home(self, cause: str, *, by_seq: int | None = None) -> None:
++        home = self._home
++        if home is not None:
++            self._home = None
++            self.commands.transition(
++                "home_interrupted", home.seq, arms=list(home.rest), cause=cause,
++                by_seq=by_seq, progress=home.progress,
++            )
++
++    def homing_status(self) -> dict:
++        home = self._home
++        if home is None:
++            return dict(active=False, arms=[], progress=0.0, return_to_paused=False)
++        return dict(
++            active=True, arms=list(home.rest), progress=home.progress,
++            return_to_paused=home.return_to_paused,
++        )
++
++    def arm_frozen(self, name: str) -> bool:
++        if name not in self.inner.arm_names:
++            return False
++        home = self._home
++        return self.paused_since is not None or (home is not None and name not in home.rest)
++
++
++class ConsoleStatus:
++    """Publish measured state and recorder events as one tick snapshot."""
++
++    def __init__(
++        self, source: ConsoleTeleopSource, *, cameras: Mapping[str, object],
++        dataset_root: Path | None, task: str, server_ok: Callable[[], bool],
++    ) -> None:
++        self.source = source
++        self.cameras = cameras
++        self.dataset_root = str(dataset_root) if dataset_root is not None else None
++        self.server_ok = server_ok
++        self._states = dict.fromkeys(source.inner.arm_names)
++        self._camera_frames: dict[str, tuple[int, float]] = {}
++        self._last_tick: float | None = None
++        self._loop_hz: float | None = None
++        self._message: str | None = None
++        self._event: str | None = None
++        recording = dict(active=False, frames=0, task=task, started=0, saved=0, discarded=0)
++        self._status = dict(
++            t=time.time(), paused=False, paused_since=None, homing=source.homing_status(),
++            arms={name: self._arm_snapshot(name, False, None) for name in _HANDS},
++            quest=dict(xr_frame_age_s=None),
++            cameras={name: dict(last_new_frame_age_s=None) for name in _CAMERAS},
++            recording=dict(recording, last_message=None, last_event=None),
++            loop_hz=None, server_ok=False, dataset_root=self.dataset_root,
++        )
++        try:
++            self._publish(recording)
++        except Exception as error:
++            self.source.commands.report_error(error)
++
++    def on_tick(self, states: Mapping[str, ArmState | None]) -> None:
++        self._states = states
++        try:
++            now = time.monotonic()
++            if self._last_tick is not None:
++                hz = 1.0 / max(now - self._last_tick, 1e-6)
++                self._loop_hz = hz if self._loop_hz is None else 0.9 * self._loop_hz + 0.1 * hz
++            self._last_tick = now
++        except Exception as error:
++            self.source.commands.report_error(error)
++
++    def check_command(self, command: ConsoleCommand) -> str | None:
++        return self.source.motion_block_reason(command, self._states)
++
++    def on_event(
++        self, event: str, *, targets: Mapping[str, ArmTarget] | None = None,
++        message: str | None = None, from_step: bool = True, **recording: object,
++    ) -> None:
++        try:
++            if event == "tick":
++                self.source.note_commands(targets or {})
++            else:
++                if event == "stopped":
++                    self.source.interrupt_home("session_stopped")
++                self._message = str(message or event)
++                self._event = event
++                self.source.commands.transition(
++                    event, self.source.episode_seq if from_step else 0,
++                    result="ignored" if event.endswith("_ignored") else "applied",
++                    counts={key: recording[key] for key in ("started", "saved", "discarded")},
++                    task=recording["task"], message=self._message,
++                )
++            self._publish(recording)
++        except Exception as error:
++            self.source.commands.report_error(error)
++
++    def _arm_snapshot(
++        self, name: str, grip_held: bool, rest: tuple[float, ...] | None,
++    ) -> dict:
++        state = self._states.get(name)
++        target = self.source.commanded.get(name)
++        measured = float(state.effector.position) if state and state.effector else None
++        commanded = target.effector if target else None
++        return dict(
++            measured_rad=state.joints.position_rad.tolist() if state else None,
++            measured_gripper_native=measured,
++            measured_gripper_dataset=to_dataset_gripper(measured) if measured is not None else None,
++            target_rad=list(target.position_rad) if target else None,
++            target_gripper_native=commanded,
++            target_gripper_dataset=to_dataset_gripper(commanded) if commanded is not None else None,
++            state_age_s=state.age_s if state else None,
++            grip_held=grip_held,
++            frozen=self.source.arm_frozen(name),
++            rest_rad=list(rest) if rest is not None else None,
++        )
++
++    def _publish(self, recording: dict) -> None:
++        source = self.source
++        grips = source.inner.grip_levels()
++        arms = {
++            name: self._arm_snapshot(name, grips.get(name, False), source.inner.rest_pose(name))
++            for name in _HANDS
++        }
++
++        now = time.monotonic()
++        cameras = {}
++        for name in _CAMERAS:
++            frames_read = getattr(self.cameras.get(name), "frames_read", 0)
++            last = self._camera_frames.get(name)
++            if frames_read and (last is None or last[0] != frames_read):
++                last = self._camera_frames[name] = (frames_read, now)
++            cameras[name] = dict(last_new_frame_age_s=now - last[1] if last else None)
++
++        self._status = dict(
++            t=time.time(), paused=source.paused_since is not None, paused_since=source.paused_since,
++            homing=source.homing_status(),
++            arms=arms, quest=dict(xr_frame_age_s=source.inner.xr_frame_age_s()),
++            cameras=cameras, recording=dict(recording, last_message=self._message,
++                                            last_event=self._event),
++            loop_hz=self._loop_hz, server_ok=self.server_ok(), dataset_root=self.dataset_root,
++        )
++
++    def snapshot(self) -> dict:
++        commands = self.source.commands
++        return dict(
++            self._status, seq_last=commands.seq_last,
++            resume_block_reason=commands.resume_block_reason,
++            console_error=commands.console_error,
++        )
++
++
++class ConsoleControlServer:
++    def __init__(self, commands: ConsoleCommandQueue, port: int = 8450, *,
++                 host: str = "127.0.0.1") -> None:
++        if host != "127.0.0.1":
++            raise ConfigurationError("console control must bind to 127.0.0.1")
++        server = self
++
++        class Handler(BaseHTTPRequestHandler):
++            def setup(self) -> None:
++                self.request.settimeout(1)
++                super().setup()
++
++            def log_message(self, *args: object) -> None:
++                pass
++
++            def reply(self, code: int, data: dict) -> None:
++                body = json.dumps(data, allow_nan=False).encode()
++                self.send_response(code)
++                self.send_header("Content-Type", "application/json")
++                self.send_header("Content-Length", str(len(body)))
++                self.end_headers()
++                self.wfile.write(body)
++
++            def do_GET(self) -> None:
++                if self.path == "/status":
++                    self.reply(200, server._status.snapshot())
++                else:
++                    self.reply(404, {"reason": "not_found"})
++
++            def do_POST(self) -> None:
++                if self.path != "/command":
++                    self.reply(404, {"reason": "not_found"})
++                    return
++                try:
++                    length = int(self.headers.get("Content-Length", "0"))
++                    payload = json.loads(self.rfile.read(length)) if 0 < length <= 65536 else None
++                except (ValueError, RecursionError):
++                    payload = None
++                result = commands.submit(payload, check=server._status.check_command)
++                code = 400 if result["reason"] in ("invalid_command", "unknown_command") else 200
++                self.reply(code, result)
++
++        try:
++            self._http = ThreadingHTTPServer((host, port), Handler)
++        except OSError as err:
++            raise ConfigurationError(
++                f"cannot bind console control to {host}:{port}: {err}"
++            ) from err
++        self._thread = threading.Thread(target=self._http.serve_forever, name="console-http",
++                                        kwargs={"poll_interval": 0.05}, daemon=True)
++        self.address = self._http.server_address
++
++    def start(self, status: ConsoleStatus) -> None:
++        self._status = status
++        self._thread.start()
++
++    @property
++    def alive(self) -> bool:
++        return self._thread.is_alive()
++
++    def close(self) -> None:
++        if self.alive:
++            self._http.shutdown()
++            self._thread.join()
++        self._http.server_close()
+diff --git a/src/openpi_control/record.py b/src/openpi_control/record.py
+index 0bd7e8f..f4fba14 100644
+--- a/src/openpi_control/record.py
++++ b/src/openpi_control/record.py
+@@ -188,6 +188,7 @@ class TeleopStep:
+     targets: Mapping[str, ArmTarget] = field(default_factory=dict)
+     event: EpisodeEvent = EpisodeEvent.NONE
+     extras: Mapping[str, object] = field(default_factory=dict)
++    task: str | None = None
+ 
+     def __post_init__(self) -> None:
+         clashes = sorted(
+@@ -438,6 +439,7 @@ def record_session(
+     finalize: bool = True,
+     save_on_interrupt: bool = False,
+     command_limits: Mapping[str, tuple[np.ndarray, np.ndarray]] | None = None,
++    on_event: Callable[..., None] | None = None,
+ ) -> RecordResult:
+     """Drive the arms from ``source`` and write episodes to ``sink``.
+ 
+@@ -470,6 +472,10 @@ def record_session(
+ 
+     ``episode_controls`` supplies human-readable button names for interactive
+     progress messages. It affects terminal output only, never episode state.
++
++    ``on_event`` receives the event name and a snapshot of the episode state.
++    Its ``tick`` event includes the targets actually sent, after state freshness
++    checks and joint clipping. A stalled tick has no commanded targets.
+     """
+     from .types import PositionCommand
+ 
+@@ -496,6 +502,8 @@ def record_session(
+ 
+     recording = False
+     frames_in_episode = 0
++    episode_task = task
++    started = 0
+     episode_started_at: float | None = None
+     total_frames = 0
+     discarded = 0
+@@ -526,7 +534,15 @@ def record_session(
+                 f" — press {episode_controls.start} to start"
+             )
+ 
+-    def drop(reason: str, *, announce: bool = True) -> None:
++    def notify(event: str, **details: object) -> None:
++        if on_event is not None:
++            on_event(
++                event, active=recording, frames=frames_in_episode if recording else 0,
++                task=episode_task, started=started, saved=sink.num_episodes,
++                discarded=discarded, **details,
++            )
++
++    def drop(reason: str, *, announce: bool = True, from_step: bool = True) -> None:
+         """Throw the open take away. The only place that counts a discard."""
+         nonlocal recording, discarded, episode_started_at
+         sink.discard_episode()
+@@ -534,6 +550,7 @@ def record_session(
+         episode_started_at = None
+         if announce:
+             say(f"✗  EPISODE DISCARDED — {reason}")
++            notify("discarded", message=reason, from_step=from_step)
+ 
+     next_tick = time.perf_counter()
+     try:
+@@ -550,6 +567,7 @@ def record_session(
+                 break
+             if step.event is EpisodeEvent.START:
+                 episode_number = sink.num_episodes + 1
++                restarted = recording
+                 if recording:
+                     # Re-pressing start means "that take was no good, again".
+                     thrown_away = frames_in_episode
+@@ -561,7 +579,10 @@ def record_session(
+                 else:
+                     say(f"▶  EPISODE {episode_label(episode_number)} STARTED — RECORDING")
+                 recording, frames_in_episode = True, 0
++                episode_task = step.task or task
++                started += 1
+                 episode_started_at = time.perf_counter()
++                notify("restarted" if restarted else "started")
+                 if episode_controls is not None:
+                     say(
+                         f"   {episode_controls.save} saves"
+@@ -573,6 +594,7 @@ def record_session(
+                     if episode_controls is not None:
+                         message += f"; press {episode_controls.start} to start"
+                     say(message)
++                    notify("save_ignored", message=message)
+                 elif frames_in_episode == 0:
+                     # LeRobot raises on saving an empty buffer, and a save
+                     # pressed before any frame landed is a fumble, not an end.
+@@ -580,6 +602,7 @@ def record_session(
+                     if episode_controls is not None:
+                         message += f"; press {episode_controls.save} again after recording"
+                     say(message)
++                    notify("save_ignored", message=message)
+                 else:
+                     duration = elapsed_label(episode_started_at)
+                     sink.save_episode()
+@@ -591,12 +614,15 @@ def record_session(
+                         f"✓  EPISODE {episode_label(sink.num_episodes)} SAVED"
+                         f" — {frames_in_episode} {frame_word} · {duration}"
+                     )
++                    notify("saved")
+                     if num_episodes and sink.num_episodes >= num_episodes:
+                         ended_by = f"reached {num_episodes} episode(s)"
+                         break
+                     ready_message()
+             elif step.event is EpisodeEvent.DISCARD and recording:
+                 drop(f"{frames_in_episode} frames thrown away")
++            elif step.event is EpisodeEvent.DISCARD:
++                notify("discard_ignored", message="no episode is recording")
+ 
+             stale = _stale_arms(states, max_state_age_s)
+             if stale:
+@@ -606,7 +632,9 @@ def record_session(
+                     # The node republishes its last cached pose when frames stop
+                     # arriving, so continuing would write a motionless arm as
+                     # ground truth for however long the stall lasts.
+-                    drop(f"{', '.join(stale)} stalled for {consecutive_stalls} ticks")
++                    drop(f"{', '.join(stale)} stalled for {consecutive_stalls} ticks", from_step=False)
++                if on_event is not None:
++                    notify("tick", targets={})
+                 next_tick = _wait(next_tick, period)
+                 continue
+             consecutive_stalls = 0
+@@ -637,7 +665,7 @@ def record_session(
+                 frame: dict[str, object] = {
+                     "observation.state": observation,
+                     "action": action_vector(arm_names, targets, observation, dofs),
+-                    "task": task,
++                    "task": episode_task,
+                 }
+                 # Validated against the recorded columns when the step was
+                 # built, so this cannot shadow the three above.
+@@ -653,6 +681,9 @@ def record_session(
+                 sink.add_frame(frame)
+                 frames_in_episode += 1
+ 
++            if on_event is not None:
++                notify("tick", targets=targets)
++
+             next_tick = _wait(next_tick, period)
+     except KeyboardInterrupt:
+         ended_by = "interrupted"
+@@ -667,12 +698,14 @@ def record_session(
+                     f"episode {sink.num_episodes - 1} saved partially "
+                     f"({frames_in_episode} frames; interrupted)"
+                 )
++                notify("saved", from_step=False)
+             else:
+                 # An interrupted take is discarded by default. Rollout
+                 # recording opts into saving partial data above.
+-                drop("session ended mid-episode")
++                drop("session ended mid-episode", from_step=False)
+         if finalize:
+             sink.finalize()
++        notify("stopped", message=ended_by, from_step=False)
+ 
+     return RecordResult(
+         episodes=sink.num_episodes,
+diff --git a/src/openpi_control/teleop_vr.py b/src/openpi_control/teleop_vr.py
+index 33e1d80..bc19d4f 100644
+--- a/src/openpi_control/teleop_vr.py
++++ b/src/openpi_control/teleop_vr.py
+@@ -163,6 +163,19 @@ class QuestTeleopSource:
+             f"({self.robot_model}; arms: {', '.join(self.arm_names)})"
+         )
+ 
++    def grip_levels(self) -> dict[str, bool]:
++        return self._teleop.grip_levels()
++
++    def xr_frame_age_s(self) -> float | None:
++        return self._teleop.xr_frame_age_s()
++
++    def rest_pose(self, hand: str) -> tuple[float, ...]:
++        return self._teleop.rest_pose(hand)
++
++    @property
++    def rest_ramp_duration_s(self) -> float:
++        return self._teleop.rest_ramp_duration_s
++
+     def seed_from(
+         self,
+         states: Mapping[str, ArmState | None],
+diff --git a/src/vr_teleop_kit/lerobot/bi_quest_teleop.py b/src/vr_teleop_kit/lerobot/bi_quest_teleop.py
+index ebe706d..26a2b85 100644
+--- a/src/vr_teleop_kit/lerobot/bi_quest_teleop.py
++++ b/src/vr_teleop_kit/lerobot/bi_quest_teleop.py
+@@ -616,6 +616,27 @@ class BiQuestTeleoperator(Teleoperator):
+         with self._lock:
+             return self._buttons["left"]["grip"] or self._buttons["right"]["grip"]
+ 
++    def grip_levels(self) -> dict[str, bool]:
++        """Read the latest grip levels independently of the IK update loop."""
++        with self._lock:
++            return {hand: buttons["grip"] for hand, buttons in self._buttons.items()}
++
++    def xr_frame_age_s(self) -> float | None:
++        with self._lock:
++            if self._latest_xr_frame is None:
++                return None
++            return max(0.0, time.time() - self._last_xr_frame_time)
++
++    def rest_pose(self, hand: str) -> tuple[float, ...]:
++        with self._lock:
++            pose = {"left": self.config.rest_qpos_left, "right": self.config.rest_qpos_right}[hand]
++            return tuple(float(joint) for joint in pose)
++
++    @property
++    def rest_ramp_duration_s(self) -> float:
++        with self._lock:
++            return float(self.config.rest_ramp_duration_s)
++
+     def is_handoff_pressed(self) -> bool:
+         with self._lock:
+             return self._buttons["left"]["handoff"] or self._buttons["right"]["handoff"]
+diff --git a/tests/test_console_control.py b/tests/test_console_control.py
+new file mode 100644
+index 0000000..8025964
+--- /dev/null
++++ b/tests/test_console_control.py
+@@ -0,0 +1,718 @@
++"""Exercise the operator tick path with fake arms and Quest input."""
++
++from __future__ import annotations
++
++import json
++import threading
++import urllib.error
++import urllib.request
++from collections import Counter
++from contextlib import contextmanager
++from dataclasses import replace
++from pathlib import Path
++from types import SimpleNamespace
++
++import numpy as np
++import pytest
++
++from openpi_control import cli, console_control, record
++from openpi_control.console_control import ConsoleCommandQueue, ConsoleStatus, ConsoleTeleopSource
++from openpi_control.exceptions import ConfigurationError
++from openpi_control.record import EpisodeEvent, MemorySink, RecordResult
++from openpi_control.rigs import resolve_rig
++from openpi_control.teleop_vr import QuestTeleopSource
++from test_teleop_vr import FakeTeleoperator, state
++
++HANDS = ("left", "right")
++HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++
++
++class FakeQuest(FakeTeleoperator):
++    def __init__(self):
++        super().__init__()
++        self.grips = dict.fromkeys(HANDS, False)
++        self.frame_age_s = 0.02
++        self.rests = {"left": (0.0, -0.05, 0.1, 0.02, -0.1, 0.2), "right": (-0.2,) * 6}
++        self.rest_ramp_duration_s = 2.0
++
++    def grip_levels(self):
++        return dict(self.grips)
++
++    def xr_frame_age_s(self):
++        return self.frame_age_s
++
++    def rest_pose(self, hand):
++        return self.rests[hand]
++
++    def seed_qpos_from_obs(self, observation):
++        super().seed_qpos_from_obs(observation)
++        self.joint = observation["left_joint_1.pos"]
++        self.gripper = observation["left_gripper.pos"]
++
++
++class FakeArm:
++    capabilities = SimpleNamespace(dof=6)
++
++    def __init__(self):
++        self.position = 0.25
++        self.effector = 0.8
++        self.missing = False
++        self.sent = []
++
++    @property
++    def latest_state(self):
++        return None if self.missing else state(self.position, self.effector)
++
++    def command(self, command):
++        self.sent.append((tuple(command.position_rad), command.effector))
++
++
++@pytest.fixture
++def console(tmp_path):
++    def build(*, quest_buttons=False, command_limits=None):
++        teleop = FakeQuest()
++        inner = QuestTeleopSource(HANDS, teleoperator=teleop, emit_episode_events=quest_buttons)
++        source = ConsoleTeleopSource(
++            inner, ConsoleCommandQueue(tmp_path), command_limits=command_limits,
++        )
++        status = ConsoleStatus(
++            source, task="default", dataset_root=tmp_path / "dataset", cameras={},
++            server_ok=lambda: True,
++        )
++        return source, status, teleop
++
++    return build
++
++
++def submit(source, name, **payload):
++    return source.commands.submit(
++        dict(cmd=name, **payload), check=source.motion_block_reason,
++    )
++
++
++@contextmanager
++def serving(console, **kwargs):
++    source, status, quest = console(**kwargs)
++    server = console_control.ConsoleControlServer(source.commands, port=0)
++    status.server_ok = lambda: server.alive
++    server.start(status)
++    try:
++        yield source, status, quest, server
++    finally:
++        server.close()
++
++
++def request(server, path, **payload):
++    url = "http://127.0.0.1:" + str(server.address[1]) + path
++    data = json.dumps(payload).encode() if payload else None
++    try:
++        with HTTP.open(url, data=data, timeout=2) as response:
++            return response.status, json.load(response)
++    except urllib.error.HTTPError as response:
++        with response:
++            return response.code, json.load(response)
++
++
++def events(source):
++    return [json.loads(line) for line in source.commands.log_path.read_text().splitlines()]
++
++
++def drive(source, status, arms, sink, stop, schedule, **kwargs):
++    tick = 0
++
++    def on_tick(states):
++        nonlocal tick
++        status.on_tick(states)
++        tick += 1
++        schedule(tick)
++
++    return record.record_session(
++        arms=arms, source=source, sink=sink, task="default", stop=stop,
++        on_tick=on_tick, on_event=status.on_event, fps=500, **kwargs,
++    )
++
++
++def test_pause_keeps_last_sent_clipped_targets_across_stalls_and_quest_motion(console):
++    source, status, quest = console()
++    arms = {name: FakeArm() for name in HANDS}
++    stop = threading.Event()
++    sink = MemorySink()
++    limits = {name: (np.full(6, -0.2), np.full(6, 0.2)) for name in HANDS}
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "start")
++            arms["left"].missing = True
++        elif tick == 2:
++            quest.joint = 0.9
++            quest.gripper = 0.99
++            arms["left"].missing = False
++        elif tick == 3:
++            assert submit(source, "pause")["accepted"]
++        else:
++            quest.joint -= 0.02
++            quest.gripper -= 0.01
++            for arm in arms.values():
++                arm.position -= 0.01
++        if tick == 9:
++            submit(source, "save")
++            stop.set()
++
++    result = drive(source, status, arms, sink, stop, schedule, command_limits=limits)
++    assert quest.action_calls == 2
++    assert result.stalled_ticks == 1
++    assert all(len(arm.sent) == 8 for arm in arms.values())
++    for arm in arms.values():
++        assert arm.sent == [((0.2,) * 6, 0.8)] * 8
++    assert len(sink.episodes[0]) == 7
++    assert all(frame["action"][0] == np.float32(0.2) for frame in sink.episodes[0])
++    snapshot = status.snapshot()
++    assert snapshot["paused"] and snapshot["arms"]["left"]["frozen"]
++    assert snapshot["arms"]["left"]["target_gripper_dataset"] == pytest.approx(0.2)
++    assert snapshot["arms"]["left"]["measured_rad"] != snapshot["arms"]["left"]["target_rad"]
++
++
++def test_pause_before_first_command_and_resume_with_fresh_measured_pose(console):
++    source, status, quest = console()
++    states = {name: state() for name in HANDS}
++    submit(source, "pause")
++    assert source.poll(states).targets == {}
++    assert quest.action_calls == 0
++
++    quest.grips["right"] = True
++    refused = submit(source, "resume")
++    assert not refused["accepted"] and refused["reason"] == "grips_held"
++    assert status.snapshot()["resume_block_reason"] == "grips_held"
++    assert source.poll(states).targets == {}
++
++    # Also refuse releases that turn into a grip press before the next tick.
++    quest.grips["right"] = False
++    assert submit(source, "resume")["accepted"]
++    quest.grips["left"] = True
++    assert source.poll(states).targets == {}
++    assert source.paused_since is not None
++    assert events(source)[-1]["result"] == "grips_held"
++
++    quest.grips["left"] = False
++    assert submit(source, "resume")["accepted"]
++    assert source.poll(states).targets["left"].position_rad == (0.25,) * 6
++
++    original = source.poll(states)
++    source.commanded.update(original.targets)
++    assert submit(source, "pause")["accepted"]
++    assert source.poll(states).targets == original.targets
++    states = {name: state(0.13, effector=0.3) for name in HANDS}
++    assert submit(source, "resume")["accepted"]
++    resumed = source.poll(states)
++    for hand in HANDS:
++        assert quest.seeds[-1][f"{hand}_joint_1.pos"] == 0.13
++        assert quest.seeds[-1][f"{hand}_gripper.pos"] == 0.0
++        assert resumed.targets[hand].position_rad == (0.13,) * 6
++        assert resumed.targets[hand].effector == 1.0
++
++
++def test_resume_refuses_a_measured_pose_the_recorder_would_clip(console):
++    bounds = {name: (np.full(6, -0.2), np.full(6, 0.2)) for name in HANDS}
++    source, status, quest = console(command_limits=bounds)
++    states = {name: state() for name in HANDS}
++    submit(source, "pause")
++    source.poll(states)
++    submit(source, "resume")
++    assert source.poll(states).targets == {}
++    assert status.snapshot()["resume_block_reason"] == "state_out_of_bounds"
++    assert not quest.seeds
++
++
++def test_http_closed_while_paused_keeps_commands_and_sets_server_status(console):
++    with serving(console) as (source, status, quest, server):
++        arms = {name: FakeArm() for name in HANDS}
++        stop = threading.Event()
++
++        def schedule(tick):
++            if tick == 2:
++                assert request(server, "/command", cmd="pause")[1]["accepted"]
++            if tick == 3:
++                assert request(server, "/status")[1]["paused"]
++                server.close()
++            if tick == 5:
++                stop.set()
++
++        drive(source, status, arms, MemorySink(), stop, schedule)
++        assert quest.action_calls == 1
++        assert all(arm.sent == [arm.sent[0]] * 5 for arm in arms.values())
++        assert status.snapshot()["paused"]
++        assert not status.snapshot()["server_ok"]
++
++
++def test_http_episode_queue_tasks_and_log_counts(console):
++    with serving(console) as (source, status, _, server):
++        arms = {name: FakeArm() for name in HANDS}
++        stop = threading.Event()
++        sink = MemorySink()
++
++        def schedule(tick):
++            if tick == 1:
++                assert request(server, "/command", cmd="start", task="A", id="a")[1]["accepted"]
++            if tick == 4:
++                for payload in (
++                    dict(cmd="save"), dict(cmd="start", task="B"), dict(cmd="discard"),
++                    dict(cmd="start", task="C"), dict(cmd="start", task=""), dict(cmd="save"),
++                ):
++                    assert request(server, "/command", **payload)[1]["accepted"]
++            if tick == 10:
++                stop.set()
++
++        result = drive(source, status, arms, sink, stop, schedule)
++        assert [[f["task"] for f in ep] for ep in sink.episodes] == [["A"] * 3, ["default"]]
++        assert sink.finalized
++        rows = events(source)
++        assert [row["seq"] for row in rows if row["kind"] == "command"] == list(range(1, 8))
++        assert rows[0]["id"] == "a"
++        transitions = Counter(row["name"] for row in rows if row["kind"] == "transition")
++        reconstructed = dict(
++            started=transitions["started"] + transitions["restarted"],
++            saved=transitions["saved"],
++            discarded=transitions["discarded"] + transitions["restarted"],
++        )
++        snapshot = request(server, "/status")[1]
++        assert snapshot["seq_last"] == 7
++        assert reconstructed == {key: snapshot["recording"][key] for key in reconstructed}
++        assert reconstructed == {key: rows[-1][key] for key in reconstructed}
++        assert reconstructed == dict(started=4, saved=result.episodes, discarded=result.discarded)
++        assert (result.episodes, result.discarded, result.frames) == (2, 2, 4)
++
++
++def test_zero_frame_save_is_ignored_and_discarded_on_session_end(console):
++    source, status, _ = console()
++    arms = {name: FakeArm() for name in HANDS}
++    arms["left"].missing = True
++    stop = threading.Event()
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "start", task="empty")
++            submit(source, "save")
++        if tick == 3:
++            snapshot = status.snapshot()["recording"]
++            assert snapshot["active"] and snapshot["frames"] == 0
++            assert snapshot["last_event"] == "save_ignored"
++            assert "no frames" in snapshot["last_message"]
++            stop.set()
++
++    result = drive(source, status, arms, MemorySink(), stop, schedule)
++    assert (result.episodes, result.discarded) == (0, 1)
++    assert [row["result"] for row in events(source) if row["name"] == "save_ignored"] == ["ignored"]
++
++
++@pytest.mark.parametrize("enabled", [False, True])
++def test_quest_buttons_and_console_priority(console, enabled):
++    source, _, quest = console(quest_buttons=enabled)
++    states = {name: state() for name in HANDS}
++    quest.start_pressed = True
++    assert source.poll(states).event is (EpisodeEvent.START if enabled else EpisodeEvent.NONE)
++    quest.save_pressed = True
++    assert source.poll(states).event is (EpisodeEvent.SAVE if enabled else EpisodeEvent.NONE)
++    quest.start_pressed = quest.save_pressed = False
++    source.poll(states)
++    quest.start_pressed = True
++    submit(source, "discard")
++    assert source.poll(states).event is EpisodeEvent.DISCARD
++    assert source.poll(states).event is EpisodeEvent.NONE
++    ignored = [row for row in events(source) if row["name"] == "quest_episode" and
++               row["result"] == "ignored"]
++    assert len(ignored) == int(enabled)
++
++
++def test_non_loopback_is_rejected(console):
++    source, _, _ = console()
++    with pytest.raises(ConfigurationError, match="127.0.0.1"):
++        console_control.ConsoleControlServer(source.commands, host="0.0.0.0", port=0)
++
++
++def test_http_unknown_command_and_held_resume(console):
++    with serving(console) as (source, _, quest, server):
++        code, response = request(server, "/command", cmd="unknown")
++        assert code == 400 and response == dict(accepted=False, reason="unknown_command", seq=1)
++        assert request(server, "/command", cmd="pause")[1]["accepted"]
++        source.poll({name: state() for name in HANDS})
++        quest.grips["left"] = True
++        code, response = request(server, "/command", cmd="resume")
++        assert code == 200 and response == dict(accepted=False, reason="grips_held", seq=3)
++        assert request(server, "/status")[1]["resume_block_reason"] == "grips_held"
++
++
++@pytest.mark.parametrize("args, port, buttons", [
++    ([], 8450, False),
++    (["--console-port", "9123", "--quest-episode-buttons", "on"], 9123, True),
++    (["--console-port", "0"], 0, True),
++])
++def test_collect_flags_limits_and_unchanged_disabled_call(
++    monkeypatch, tmp_path, args, port, buttons,
++):
++    from openpi_control import teleop_vr
++
++    @contextmanager
++    def fake_bridge(**kwargs):
++        yield "ws://unused"
++
++    built = {}
++    captured = {}
++    arms = {name: FakeArm() for name in HANDS}
++    selected = resolve_rig("yam_bimanual")
++    live = [
++        SimpleNamespace(name=rig_arm.name, arm=arms[rig_arm.name], rig_arm=rig_arm)
++        for rig_arm in selected.arms
++    ]
++
++    def fake_source(*args, **kwargs):
++        built.update(kwargs)
++        return QuestTeleopSource(
++            HANDS, teleoperator=FakeQuest(), emit_episode_events=kwargs["emit_episode_events"],
++        )
++
++    class FakeServer:
++        alive = True
++
++        def __init__(self, commands, port):
++            built["port"] = port
++            built["log_dir"] = commands.log_path.parent
++
++        def start(self, status):
++            built["status"] = status
++
++        def close(self):
++            pass
++
++    def capture(**kwargs):
++        captured.update(kwargs)
++        return RecordResult(1, 1, 0, 0, "test")
++
++    monkeypatch.setenv("OPENPI_LOG_DIR", str(tmp_path / "runtime"))
++    monkeypatch.setattr(cli, "quest_bridge", fake_bridge)
++    monkeypatch.setattr(cli, "power_up", lambda *a, **k: (object(), live))
++    monkeypatch.setattr(cli, "power_down", lambda *a, **k: 0)
++    monkeypatch.setattr(cli.signal, "signal", lambda *a: None)
++    monkeypatch.setattr(teleop_vr, "QuestTeleopSource", fake_source)
++    monkeypatch.setattr(console_control, "ConsoleControlServer", FakeServer)
++    monkeypatch.setattr(record, "record_session", capture)
++
++    log_dir = tmp_path / "operator"
++    assert cli.main([
++        "collect", "--dry-run", "--skip-preflight", "--no-cameras", "--no-viz",
++        "--no-relay", "--task", "default", "--console-log-dir", str(log_dir), *args,
++    ]) == 0
++    assert built["emit_episode_events"] is buttons
++    if port:
++        assert built["port"] == port
++        assert built["log_dir"] == log_dir
++        assert isinstance(captured["source"], ConsoleTeleopSource)
++        assert captured["on_event"] == built["status"].on_event
++        assert callable(captured["on_tick"])
++        expected = cli.joint_limits(selected)
++        assert captured["command_limits"].keys() == expected.keys()
++        for hand, limits in expected.items():
++            np.testing.assert_array_equal(captured["command_limits"][hand], limits)
++    else:
++        assert not log_dir.exists()
++        assert isinstance(captured.pop("source"), QuestTeleopSource)
++        assert isinstance(captured.pop("sink"), MemorySink)
++        assert isinstance(captured.pop("stop"), threading.Event)
++        assert captured == dict(
++            arms=arms, cameras={}, task="default", fps=30, num_episodes=0, on_tick=None,
++            episode_controls=record.EpisodeControlHints(start="Right B", save="Left Y"),
++        )
++
++
++def test_console_log_dir_default(monkeypatch, tmp_path):
++    result = {}
++    monkeypatch.setenv("OPENPI_LOG_DIR", str(tmp_path / "runtime"))
++    monkeypatch.setattr(cli.signal, "signal", lambda *a: None)
++    monkeypatch.setattr(cli, "run_collect", lambda rig, **kw: result.update(kw) or 0)
++    assert cli.main(["collect", "--dry-run", "--skip-preflight"]) == 0
++    assert result["console_log_dir"] == Path("logs")
++
++
++@pytest.fixture
++def home_clock(monkeypatch):
++    clock = SimpleNamespace(now=100.0)
++    monkeypatch.setattr(console_control, "perf_counter", lambda: clock.now)
++    return clock
++
++
++def test_http_home_contract_and_motion_rejections(console, home_clock):
++    with serving(console) as (source, status, quest, server):
++        code, snapshot = request(server, "/status")
++        assert code == 200
++        assert set(snapshot) == {
++            "t", "seq_last", "paused", "paused_since", "resume_block_reason", "homing",
++            "arms", "quest", "cameras", "recording", "loop_hz", "server_ok", "console_error",
++            "dataset_root",
++        }
++        assert snapshot["console_error"] is None
++        assert snapshot["homing"] == dict(
++            active=False, arms=[], progress=0.0, return_to_paused=False,
++        )
++        for arm in HANDS:
++            assert set(snapshot["arms"][arm]) == {
++                "measured_rad", "measured_gripper_native", "measured_gripper_dataset",
++                "target_rad", "target_gripper_native", "target_gripper_dataset", "state_age_s",
++                "grip_held", "frozen", "rest_rad",
++            }
++            assert snapshot["arms"][arm]["rest_rad"] == list(quest.rests[arm])
++
++        def expect(payload, code, reason):
++            actual, response = request(server, "/command", **payload)
++            assert actual == code
++            assert response == dict(accepted=reason is None, reason=reason, seq=response["seq"])
++            assert isinstance(response["seq"], int)
++
++        expect(dict(cmd="home", arm="middle"), 400, "invalid_command")
++        expect(dict(cmd="home", arm=None), 400, "invalid_command")
++        expect(dict(cmd="home", task="wrong command"), 400, "invalid_command")
++        expect(dict(cmd="pause", arm="left"), 400, "invalid_command")
++        expect(dict(cmd="home", id=[]), 400, "invalid_command")
++        expect(dict(cmd="resume"), 200, "not_paused")
++        expect(dict(cmd="home"), 200, "state_unavailable")
++        status.on_tick({"left": state(), "right": replace(state(), monotonic_timestamp=0.0)})
++        expect(dict(cmd="home", arm="left"), 200, "state_unavailable")
++
++        states = {name: state() for name in HANDS}
++        status.on_tick(states)
++        quest.grips["right"] = True
++        expect(dict(cmd="home", arm="left"), 200, "grips_held")
++        quest.grips["right"] = False
++        expect(dict(cmd="home", id="test"), 200, None)
++        assert source.poll(states).targets["left"].position_rad == (0.25,) * 6
++        assert quest.action_calls == 0
++        expect(dict(cmd="home", arm="right"), 200, "homing")
++        expect(dict(cmd="resume"), 200, "homing")
++
++
++@pytest.mark.parametrize("selection", ["left", "right", "both"])
++def test_home_interpolates_without_quest_and_hands_back_after_rest(
++    console, home_clock, selection,
++):
++    source, status, quest = console()
++    arms = {name: FakeArm() for name in HANDS}
++    selected = set(HANDS if selection == "both" else (selection,))
++    sink = MemorySink()
++    stop = threading.Event()
++    # The ramp must use the non-default configured duration, even while XR is stale.
++    quest.rest_ramp_duration_s = 1.5
++    snapshots = {}
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "start", task="during home")
++            for arm in arms.values():
++                arm.effector = 0.31
++                arm.position = 0.13
++        elif tick == 2:
++            assert submit(source, "home", arm=selection)["accepted"]
++        elif tick == 3:
++            home_clock.now = 100.25
++            quest.frame_age_s = 10.0
++            quest.grips["left"] = True
++            quest.joint = 0.9
++            quest.gripper = 0.95
++        elif tick == 4:
++            home_clock.now = 100.75
++        elif tick == 5:
++            home_clock.now = 101.25
++        elif tick == 6:
++            home_clock.now = 101.5
++            quest.grips["left"] = False
++        elif tick == 7:
++            assert quest.action_calls == 1
++            assert len(quest.seeds) == 1
++        elif tick == 8:
++            assert quest.action_calls == 1
++            assert len(quest.seeds) == 2
++            submit(source, "save")
++            stop.set()
++        snapshots[tick] = status.snapshot()
++
++    result = drive(source, status, arms, sink, stop, schedule)
++    assert (result.episodes, result.frames, result.discarded) == (1, 7, 0)
++    assert [frame["task"] for frame in sink.episodes[0]] == ["during home"] * 7
++    assert quest.action_calls == 2
++    assert snapshots[3]["homing"] == dict(
++        active=True, arms=[name for name in HANDS if name in selected],
++        progress=0.0, return_to_paused=False,
++    )
++    assert snapshots[5]["homing"]["progress"] == 0.5
++    assert snapshots[7]["homing"]["progress"] == 1.0
++    assert not snapshots[8]["homing"]["active"]
++    assert snapshots[6]["quest"]["xr_frame_age_s"] == 10.0
++    assert [snapshots[tick]["recording"]["frames"] for tick in range(2, 9)] == list(range(1, 8))
++    for name, arm in arms.items():
++        rest = np.asarray(quest.rests[name] if name in selected else (0.25,) * 6)
++        for index, fraction in enumerate((0, 1 / 6, 0.5, 5 / 6, 1), 1):
++            np.testing.assert_allclose(
++                arm.sent[index][0], 0.25 + fraction * (rest - 0.25), rtol=0, atol=1e-10,
++            )
++            assert arm.sent[index][1] == pytest.approx(0.8)
++        assert snapshots[5]["arms"][name]["frozen"] is (name not in selected)
++        assert arm.sent[6] == ((0.13,) * 6, 0.8)
++        assert quest.seeds[-1][f"{name}_joint_1.pos"] == 0.13
++        assert quest.seeds[-1][f"{name}_gripper.pos"] == pytest.approx(0.2)
++
++    rows = events(source)
++    transitions = Counter(row["name"] for row in rows if row["kind"] == "transition")
++    assert transitions["home_started"] == transitions["home_finished"] == 1
++    assert transitions["home_interrupted"] == 0
++
++
++@pytest.mark.parametrize("interrupt", [False, True])
++def test_home_started_paused_finishes_frozen_or_pauses_at_current_point(
++    console, home_clock, interrupt,
++):
++    source, status, quest = console()
++    arms = {name: FakeArm() for name in HANDS}
++    stop = threading.Event()
++    sink = MemorySink()
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "start", task="outtake")
++        elif tick == 2:
++            submit(source, "pause")
++        elif tick == 3:
++            assert status.snapshot()["paused"]
++            submit(source, "home")
++            submit(source, "start", task="home demonstration")
++        elif tick == 4:
++            assert status.snapshot()["homing"]["return_to_paused"]
++            assert not status.snapshot()["paused"]
++            home_clock.now = 101.0
++            if interrupt:
++                assert submit(source, "pause")["accepted"]
++        elif tick == 5:
++            home_clock.now = 102.0
++        elif tick == 7:
++            submit(source, "save")
++            stop.set()
++
++    result = drive(source, status, arms, sink, stop, schedule)
++    assert (result.episodes, result.discarded) == (1, 1)
++    assert [frame["task"] for frame in sink.episodes[0]] == ["home demonstration"] * 4
++    assert quest.action_calls == 1
++    assert len(quest.seeds) == 1
++    assert status.snapshot()["paused"]
++    assert not status.snapshot()["homing"]["active"]
++    for name, arm in arms.items():
++        rest = np.asarray(quest.rests[name])
++        expected = 0.25 + 0.5 * (rest - 0.25) if interrupt else rest
++        held = arm.sent[3:] if interrupt else arm.sent[4:]
++        np.testing.assert_allclose([target[0] for target in held], [expected] * len(held))
++        assert all(target[1] == pytest.approx(0.8) for target in held)
++        assert status.snapshot()["arms"][name]["frozen"]
++
++    rows = events(source)
++    home_rows = [row for row in rows if row["name"].startswith("home_")]
++    assert [row["name"] for row in home_rows] == [
++        "home_started", "home_interrupted" if interrupt else "home_finished",
++    ]
++    assert home_rows[1]["seq"] == home_rows[0]["seq"]
++    transitions = Counter(row["name"] for row in rows if row["kind"] == "transition")
++    counts = dict(
++        started=transitions["started"] + transitions["restarted"],
++        saved=transitions["saved"],
++        discarded=transitions["discarded"] + transitions["restarted"],
++    )
++    assert counts == dict(started=2, saved=result.episodes, discarded=result.discarded)
++    assert {key: rows[-1][key] for key in counts} == counts
++    assert {key: status.snapshot()["recording"][key] for key in counts} == counts
++    if interrupt:
++        assert home_rows[1]["cause"] == "pause"
++        assert home_rows[1]["progress"] == 0.5
++
++
++def test_home_waits_for_a_sent_final_target_and_rechecks_queued_commands(console, home_clock):
++    source, status, quest = console()
++    arms = {name: FakeArm() for name in HANDS}
++    stop = threading.Event()
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "home", arm="left")
++            submit(source, "home", arm="right")
++            arms["right"].missing = True
++        elif tick == 2:
++            home_clock.now = 102.0
++            arms["right"].missing = False
++        elif tick == 3:
++            assert status.snapshot()["homing"]["active"]
++            assert not quest.seeds
++        elif tick == 4:
++            assert status.snapshot()["homing"]["active"]
++            assert not quest.seeds
++        elif tick == 5:
++            assert not status.snapshot()["homing"]["active"]
++            assert len(quest.seeds) == 1
++            stop.set()
++
++    result = drive(source, status, arms, MemorySink(), stop, schedule)
++    assert result.stalled_ticks == 1
++    assert arms["left"].sent[1][0] == quest.rests["left"]
++    assert [row["result"] for row in events(source) if row["name"] == "home_ignored"] == ["homing"]
++
++
++def test_status_publish_failure_does_not_stop_commands_or_recording(console, monkeypatch, caplog):
++    source, status, quest = console()
++    arms = {name: FakeArm() for name in HANDS}
++    sink = MemorySink()
++    stop = threading.Event()
++    publish = status._publish
++
++    def fail(_):
++        raise RuntimeError("status publisher unavailable")
++
++    def schedule(tick):
++        if tick == 1:
++            submit(source, "start")
++        elif tick == 2:
++            assert status.snapshot()["console_error"] == (
++                "RuntimeError: status publisher unavailable"
++            )
++            submit(source, "pause")
++        elif tick == 4:
++            monkeypatch.setattr(status, "_publish", publish)
++            submit(source, "save")
++            stop.set()
++
++    monkeypatch.setattr(status, "_publish", fail)
++    result = drive(source, status, arms, sink, stop, schedule)
++    assert sink.finalized and result.episodes == 1 and result.frames == 3
++    assert quest.action_calls == 1
++    assert all(arm.sent == [arm.sent[0]] * 4 for arm in arms.values())
++    assert status.snapshot()["console_error"] == "RuntimeError: status publisher unavailable"
++    assert [entry.message for entry in caplog.records if "status publisher" in entry.message] == [
++        "Console error: RuntimeError: status publisher unavailable",
++    ]
++
++
++def test_desktop_home_after_headset_sleep(console, home_clock):
++    source, status, quest = console()
++    states = {name: state() for name in HANDS}
++    quest.grips.update(left=True, right=True)
++    quest.frame_age_s = 2.0
++    assert submit(source, "home")["reason"] == "grips_held"
++    quest.frame_age_s = 425.0
++    assert submit(source, "home")["accepted"]
++    quest.frame_age_s = 0.02
++    source.poll(states)
++    assert not source.homing_status()["active"]
++    quest.frame_age_s = 425.0
++    assert submit(source, "home")["accepted"]
++    source.poll(states)
++    assert source.homing_status()["return_to_paused"]
++    home_clock.now += 3.0
++    final = source.poll(states)
++    source.note_commands(final.targets)
++    assert source.poll(states).targets == final.targets
++    assert source.paused_since is not None
++    assert submit(source, "resume")["reason"] == "grips_held"
++    quest.frame_age_s = 0.02
++    quest.grips.update(left=False, right=False)
++    assert submit(source, "resume")["accepted"]

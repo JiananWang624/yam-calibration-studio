@@ -1,8 +1,8 @@
 fastapi==0.168.3
 uvicorn==0.45.0
 websockets==16.0
-pywin32==311
-pystray==0.19.5
+pywin32==311; sys_platform == "win32"
+pystray==0.19.5; sys_platform == "win32"
 PyYAML==6.0.3
 Pillow==13.0.0
 scipy==1.16.3
@@ -10,3 +10,4 @@ numpy==2.3.5
 pyrealsense2==2.58.2.10647
 opencv-python==5.0.0.93
 httpx==0.28.1
+duckdb==2.0.1

@@ -1,10 +1,12 @@
-# YAM Studio · 双臂标定
+# yam-studio · 双臂标定与 VR 遥操作
 
 [English](README.md) · **简体中文**
 
+[**真机启动指令 · 网线直连与 SSH 登录**](INSTRUCTIONS.md) · 笔记本运行 Studio，机器人电脑运行 KARMA。
+
 > **第一次使用？请先看[操作手册](USER_GUIDE.zh-CN.md)**：按页面顺序逐步讲解，带截图，涵盖启动、重力补偿、摆放标定板、自动标定、查看结果和结束使用。
 >
-> **平台：** Studio 客户端**仅支持 Windows 10/11**，暂不支持 Ubuntu/Linux 作为客户端。[scripts/linux/robot-connect.sh](scripts/linux/robot-connect.sh) 只负责建立网线直连并打开 SSH 终端。
+> **平台** · 见 [Windows](#快速开始--windows) 和 [Ubuntu/Linux](#快速开始--ubuntulinux)。Linux 客户端已在 Ubuntu 22.04 离线验收。
 
 其他文档：[操作手册（带截图）](USER_GUIDE.zh-CN.md) · [问题与解决方案](docs/chinese/ISSUES.md) · [当前状态](docs/chinese/STATUS.md) · [标定方法](docs/chinese/CALIBRATION.md) · [工位事实](docs/chinese/PROJECT_FACTS.md)
 
@@ -23,6 +25,23 @@ powershell.exe -NoProfile -File .\studio\setup.ps1
 
 这是特定工位的客户端，不含机器人端驱动仓库。换机前核对[设备与认证](docs/chinese/PROJECT_FACTS.md)、[网卡](scripts/windows/direct-link.ps1)、[连接校验](scripts/windows/robot-connect.ps1)、[示教基线](config/teach_baseline.json)和[工位配置](config)。不要套用其他设备的序列号、相机内参或限位。
 
+## 快速开始 · Ubuntu/Linux
+
+从项目根目录运行。先将 Python 3.13、Node.js 24 和 npm 加入 PATH，也可用 `YAM_PYTHON` 指定 Python 3.13 可执行文件。
+
+~~~bash
+./studio/setup.sh
+studio/.venv/bin/python -B -m studio.launcher --demo
+~~~
+
+Studio 在终端前台运行，并打开 `127.0.0.1:8767` 上的工作台。加 `--headless` 可跳过打开浏览器。退出前先在页面结束活动示教，再回终端按 **Ctrl+C**。
+
+连接原工位时复用已配置的 YAM 专线。若使用 NetworkManager 且需启动专线，在另一个终端运行 `bash scripts/linux/robot-connect.sh --hold <专用以太网接口>`，该终端需保持开启至 Studio 退出。此脚本依赖 `sudo`、`nmcli`、`dnsmasq` 和 `systemd-run`。
+
+运行 `studio/.venv/bin/python -B -m studio.launcher`，通过 SSH 在 8766 端口提供相机预览。OpenSSH 使用 `~/.ssh/yam_taco`，并核对工位的固定主机指纹。经授权准备真机示教时，启动命令加 `--enable-teaching`，在终端输入机器人 sudo 口令。口令只保留在当前进程内存，启动示教仍需通过原有基线检查与页面确认。Linux 真机操作待现场验证。
+
+运行离线测试用 `studio/.venv/bin/python -B -m unittest discover -s tests -v`。
+
 ## 准备设备
 
 1. 将同一块 [ChArUco 板](config/charuco_board.json) 固定在顶部可见、两腕均能到达合适观察位置的区域。全程保持板、相机支架与基座不动。画面从左到右为左腕 A、顶部、右腕 B。点右上角放大，Esc 返回。
@@ -31,7 +50,7 @@ powershell.exe -NoProfile -File .\studio\setup.ps1
 
 ## 相机内参
 
-打开三路实机预览，进入 **设置 → 相机内参 → 读取内参**。SDK 每秒刷新活动视频流参数；对比三台相机的 RGB 和深度参数。仅有差异时需要更新。先结束示教和自动采集、关闭任务（不删除样本），确认 **更新本地内参**。系统备份原文件到 config/intrinsics_history，整体替换[本地快照](config/camera_intrinsics.json)。从托盘退出并重新打开 Studio 后新建任务。旧任务只可在配置摘要一致时续采；换机、换分辨率不能直接同步。
+打开三路实机预览，进入 **设置 → 相机内参 → 读取内参**。SDK 每秒刷新活动视频流参数；对比三台相机的 RGB 和深度参数。仅有差异时需要更新。先结束示教和自动采集、关闭任务（不删除样本），确认 **更新本地内参**。系统备份原文件到 config/intrinsics_history，整体替换[本地快照](config/camera_intrinsics.json)。重启 Studio 后再新建任务。旧任务只可在配置摘要一致时续采；换机、换分辨率不能直接同步。
 
 ## 自动标定
 
@@ -68,10 +87,18 @@ powershell.exe -NoProfile -File .\studio\setup.ps1
 
 [工位模型](config/station.json) 使用 515 mm 基座间距、基座下 10 mm 的桌面，以及基座连线中点直径 30 mm 的立柱，桌面与立柱净空余量 20 mm。基座高差和朝向假设仍待实测。软件限位是模型范围内缩，不是实测硬止挡。模型不能覆盖人员、线缆、持物、手动拖动、初始化或其他控制程序。
 
+## Quest 遥操作
+
+打开 **遥操作**，查看六步连接清单、可独立开关的三路画面、两臂实测与下发目标，并管理动作录制。控制端可以发指令，只读端可监看。双端预览可直接从标定预览切换。
+
+默认远程模式使用专用网线和 SSH 隧道。在机器人电脑上可用 `--teleop-local` 或 `YAM_STUDIO_TELEOP=local` 选择本机模式。本机清单检查 `can0` 和 `can1`，并设置 ADB 转发。数据集已保存在机器人电脑上。
+
+**回初始位（保持上电）**让选中的单臂或双臂回初始位，保留会话和录制。**停放并断电**使用同一姿态，双臂断电、结束会话，并丢弃未保存的录制。两项操作都需要在页面勾选确认。设置和录制步骤见 [Quest 遥操作手册](USER_GUIDE.zh-CN.md#quest-遥操作)。
+
 ## 暂停、退出与维护
 
 - **暂停** 停止续发指令，已发出的一步可能仍会执行。切出窗口或反馈过期可能中断运动，继续前先检查实际姿态。暂停不是急停。
 - 补偿无倒计时。关闭网页、停止预览均不结束补偿。首个页面控制，其他窗口可在空闲时点 **在此窗口接管**，原窗口转为只读，自动采集暂停。
 - 退出前先暂停运动和采集，在补偿开启时停放两臂，确认两侧托架均独立承重，再按 **Q** 或点 **结束双臂补偿** 并确认。失联或驱动故障可能导致卸力，另一臂可能仍在运行。先核对实物和连接，再重新预检。
-- 停止预览，需恢复网卡时点 **设置 → 断开并恢复网络**。后台升级后须从托盘退出再重启。退出时保留先前接手的共享网络连接。
+- 停止预览，并在 **设置** 断开连接。Windows 可从 Studio 恢复网络。Linux 退出 Studio 后，回到启动专线助手的终端释放专线。
 - 维护命令：`.\scripts\windows\robot-connect.ps1 -Help`。采集、报告、依赖和网页构建产物不进 Git；文档里的现场记录仅在原工作站可用。

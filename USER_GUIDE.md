@@ -2,6 +2,8 @@
 
 [简体中文](USER_GUIDE.zh-CN.md) · **English**
 
+[Linux startup instructions for Ethernet and SSH](INSTRUCTIONS.md)
+
 This guide walks through dual-arm automatic calibration in the order you use the pages. The screenshots come from demo mode, which shows **Demo** at the top right. The real-robot pages have the same layout plus two items: the board placement guide and the motor temperature cards. See the [README](README.md) for feature details, [issues and fixes](docs/english/ISSUES.md) for messages and troubleshooting, and [status](docs/english/STATUS.md) for current accuracy and limits.
 
 > The web page is not an emergency stop. **Pause** only stops new targets; the arms stay powered and keep holding. Before each power-up, confirm both arms are independently supported, fall protection is in place and nobody is in the workspace.
@@ -21,12 +23,12 @@ This guide walks through dual-arm automatic calibration in the order you use the
 
 ## 1. Start-up and layout
 
-Installation (once) and the demo command are in the [README](README.md#quick-start--windows). On the real robot, double-click **YAM Studio** in the project root. The page opens in English; switch with **Language** at the top right.
+See the [Windows](README.md#quick-start--windows) or [Ubuntu/Linux](README.md#quick-start--ubuntulinux) instructions to install Studio and start Demo or the station client. The page opens in English. Use **Language** at the top right to switch.
 
 ![Studio](docs/english/images/01-workbench.png)
 
 - **Top bar**: SSH link, cameras online (3/3) and teach state. On the right: the **Control / Read-only** badge, language switch and **User guide** (?).
-- **Left navigation**: Studio (live views and quick controls), Calibrate (Automatic, Manual, Results), Arms (compensation, hold, joint moves), Data (tasks and samples), Settings (camera intrinsics and diagnostics).
+- **Left navigation**: Studio (live views and quick controls), Calibrate (Automatic, Manual, Results), Arms (compensation, hold, joint moves), Data (tasks and samples), Teleop (Quest setup, controls and recordings), Settings (camera intrinsics and diagnostics).
 - **Activity log** at the bottom: expand it to see the last 30 entries. Check it first whenever a message appears.
 - Only one page can control the robot. If another window opened Studio, click **Take control here**; the other window becomes read-only.
 
@@ -125,9 +127,30 @@ The **Settings** page reads and syncs camera intrinsics, runs the connection and
 2. Confirm both arms are at rest and carried independently by their supports.
 3. Open **Arms**, click **End gravity compensation** (or press Q) and confirm.
 4. Click **Stop preview** on the Studio page. To restore the network adapter, use **Settings → Disconnect & restore network**.
-5. Exit YAM Studio from the system tray. Closing the web page neither ends compensation nor stops the backend.
+5. Exit Studio from the Windows tray or press **Ctrl+C** in the Linux launcher terminal after ending compensation. Closing the web page neither ends compensation nor stops the backend.
 
-After changing code or configuration, end teach as above, exit from the tray and start Studio again; refreshing the page is not enough.
+After changing code or configuration, end teaching as above and restart Studio.
+
+## Quest teleoperation
+
+In **Teleop**, choose **Start shared preview** to switch from calibration video without enabling the arms. Wear the Quest and select **Open headset page**. Enable **Camera streaming** in headset settings if needed. Desktop camera switches affect only the current window. Confirming a teleoperation session briefly interrupts video while the relay changes. Reopen the headset page once the relay is ready if video does not return.
+
+The dashboard and Teleop share one video connection across page switches. In a read-only window, select **Take control here** in the session controls. Confirming a session automatically releases calibration preview and switches to teleoperation video.
+
+In **Data management → Teleop recordings**, select a session to play or download each view. A video copy contains images only. Pull the LeRobot dataset after ending the session and refresh the list. The dataset replaces its preview in the list. Frame counts and durations cover the session. Video files can span multiple takes. Select **Download joint data (CSV)** for episode, frame, timestamp (seconds), global index, and measured and commanded joint angles (radians) and gripper values across the entire session.
+
+1. Connect the Quest to the computer running Studio via USB-C. Put on the headset and allow USB debugging until ADB shows `device`.
+2. In remote mode, check the dedicated Ethernet connection to `192.168.50.1`. Studio marks link speeds below 1000 Mb/s in amber. In local mode, check that `can0` and `can1` are up on the robot PC.
+3. Select **Set up ADB forwarding** and check ports 8443 and 3478. Remote mode also shows the 8443 relay and 18450 control tunnels.
+4. Start coturn if needed and check the 3478 listener. Turn on Wi-Fi on the Quest.
+5. Enter the default task in **Task description**. When someone is at the emergency stop, select **Start session** and tick the confirmation.
+6. Select **Open headset page**, then choose **Start Teleop** in the headset. Check the Quest frame age, camera feeds and measured joints in Studio.
+
+**Pause** freezes both arms while they stay powered and ignores Quest input. Recording continues and includes the frozen segment. Release both grips to **Resume**, then grip again to move. If the control link goes stale for more than 1.5 s, Studio shows a red alert and the console issues no automatic pause. The control window can still request **Park & power off**. **Exit VR** leaves the robot powered and holding.
+
+Use **Return to home (stay powered)** for the left arm, right arm or both. Release both grips before confirming. During HOME, the other arm holds, the session and recording continue, and a paused session stays paused when homing finishes. **Park & power off** returns both arms to the same pose, powers down, ends the session and discards the unsaved take. Check the park status until it shows the session has ended.
+
+Set a task and select **Start take**, then **Save take** or **Discard take**. A blank task uses the session default. Discard shows the frame count and requires confirmation. After the session ends, remote mode can **Pull dataset** for the path reported during the session in this Studio window. Local mode shows the dataset path for direct access.
 
 ## Practise in demo mode
 

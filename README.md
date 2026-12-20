@@ -1,12 +1,24 @@
-# YAM Studio · Dual-arm calibration
+# yam-studio · Dual-arm calibration and VR teleoperation
 
 **English** · [简体中文](README.zh-CN.md)
 
+[**Linux robot startup instructions · Ethernet cable and SSH**](INSTRUCTIONS.md) · Run Studio on the laptop and KARMA on the robot computer.
+
 > **New here? Start with the [User Guide](USER_GUIDE.md)** — the full page workflow step by step, with screenshots: start-up, gravity compensation, board placement, automatic calibration, results and shutdown.
 >
-> **Platform:** the Studio client runs on **Windows 10/11 only**. Ubuntu/Linux is not supported as a client yet; [scripts/linux/robot-connect.sh](scripts/linux/robot-connect.sh) only sets up the direct cable link and opens an SSH shell.
+> **Platform** · See [Windows](#quick-start--windows) and [Ubuntu/Linux](#quick-start--ubuntulinux). The Linux client has been tested offline on Ubuntu 22.04.
 
 Other docs: [user guide with screenshots](USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
+
+## Start VR teleoperation on the configured Linux station
+
+Connect the laptop to the robot computer by Ethernet and the Quest to the laptop by USB. From the installed Studio checkout, run:
+
+```bash
+studio/.venv/bin/python -B -m studio.launcher --teleop-page
+```
+
+Use **Teleop** to connect, prepare ADB and coturn, and start the session. If you have already started KARMA over SSH, join the existing session. See [INSTRUCTIONS.md](INSTRUCTIONS.md) for first-time setup, SSH commands, and recording export.
 
 ## Quick start · Windows
 
@@ -23,6 +35,23 @@ Exit Studio from the tray before installing or updating. Demo uses separate data
 
 This client targets one station and does not include the robot's driver repository. Before using another station, verify [device and credential requirements](docs/english/PROJECT_FACTS.md), [network adapter](scripts/windows/direct-link.ps1), [connection checks](scripts/windows/robot-connect.ps1), [teaching baseline](config/teach_baseline.json) and [station configuration](config). Do not reuse another unit's serial numbers, camera intrinsics or limits.
 
+## Quick start · Ubuntu/Linux
+
+From the project root, put Python 3.13, Node.js 24 and npm on PATH. Set `YAM_PYTHON` to the Python 3.13 executable if needed.
+
+~~~bash
+./studio/setup.sh
+studio/.venv/bin/python -B -m studio.launcher --demo
+~~~
+
+Studio runs in the foreground and opens the browser at `127.0.0.1:8767`. Use `--headless` to skip opening a browser. End any active teaching session before pressing **Ctrl+C** to stop Studio.
+
+For the existing station, use the configured YAM direct link. On a NetworkManager host, if the link needs starting, run `bash scripts/linux/robot-connect.sh --hold <ethernet-interface>` with the dedicated interface in a separate terminal. Keep that terminal open until Studio has stopped. This helper requires `sudo`, `nmcli`, `dnsmasq` and `systemd-run`.
+
+Run `studio/.venv/bin/python -B -m studio.launcher` for SSH and camera preview on port 8766. OpenSSH uses `~/.ssh/yam_taco` and verifies the station's pinned host fingerprint. Add `--enable-teaching` only when preparing an authorized hardware session. Enter the robot's sudo password at the launcher's terminal prompt. Studio keeps it in memory for that session and still requires the on-page confirmation and station baseline checks. Linux hardware operation is pending on-site verification.
+
+Run the offline test suite with `studio/.venv/bin/python -B -m unittest discover -s tests -v`.
+
 ## Set up
 
 1. Fix one [ChArUco board](config/charuco_board.json) where the overhead camera can see it and both wrists can reach suitable views. Do not move the board, camera mounts or bases during a task. The views are wrist A (left), overhead and wrist B (right). Click the expand icon to zoom; Esc returns.
@@ -31,7 +60,7 @@ This client targets one station and does not include the robot's driver reposito
 
 ## Camera intrinsics
 
-Start real preview and open **Settings → Camera intrinsics → Read intrinsics**. The SDK refreshes active profiles every second. Compare RGB and depth for all three cameras. Only update if different: stop teaching and auto capture, close the task (samples are kept), then confirm **Update local file**. Studio archives the previous file under config/intrinsics_history and atomically replaces the [snapshot](config/camera_intrinsics.json). Exit from the tray and relaunch before creating a task. Old tasks require the original configuration hash to resume. This is not a camera replacement or resolution migration tool.
+Start real preview and open **Settings → Camera intrinsics → Read intrinsics**. The SDK refreshes active profiles every second. Compare RGB and depth for all three cameras. Only update if different: stop teaching and auto capture, close the task (samples are kept), then confirm **Update local file**. Studio archives the previous file under config/intrinsics_history and atomically replaces the [snapshot](config/camera_intrinsics.json). Restart Studio before creating a task. Old tasks require the original configuration hash to resume. This is not a camera replacement or resolution migration tool.
 
 ## Automatic calibration
 
@@ -68,10 +97,18 @@ Stop capture and engage pose hold on both arms. Select an arm and enter **absolu
 
 The [station model](config/station.json) uses 515 mm base spacing, a table 10 mm below the bases, and a 30 mm diameter post at the midpoint with 20 mm clearance. Base height and orientation assumptions still need verification. Software limits are inside model limits, not measured hard stops. Models cannot cover people, cables, payloads, free dragging, startup or other control software.
 
+## Quest teleoperation
+
+Open **Teleop** for the six-step setup checklist, three switchable camera feeds, measured and commanded arm readings, and take recording. The control window can send commands. Other windows can monitor the session. Shared preview can switch directly from calibration preview.
+
+Remote mode is the default and uses the dedicated Ethernet link and SSH tunnels. On the robot PC, select local mode with `--teleop-local` or `YAM_STUDIO_TELEOP=local`. Local setup checks `can0` and `can1` and uses ADB forwarding. Datasets are already on the robot PC in local mode.
+
+**Return to home (stay powered)** moves the selected arm or both arms to the home pose and keeps the session and recording active. **Park & power off** uses the same pose, powers off both arms, ends the session and discards the unsaved take. Both commands require an on-screen confirmation. The [Teleop walkthrough](USER_GUIDE.md#quest-teleoperation) covers setup and recording.
+
 ## Pause, exit and maintenance
 
 - **Pause** stops new setpoints; a sent step can still finish. Losing focus or fresh feedback can interrupt motion. Check the actual pose before resuming. This is not an emergency stop.
 - Compensation has no countdown. Closing the browser or preview does not stop it. The first window has control; **Take control here** transfers control when idle and pauses auto capture.
 - To stop, pause motion and capture, park both arms while compensated, then verify both supports bear the full load. Press **Q** or **End gravity compensation** and confirm. A lost connection or driver fault can remove support on either arm; the other may still be active. Inspect both arms before retrying preflight.
-- Stop preview, then use **Settings → Disconnect & restore network** if needed. Exit Studio from the tray before restarting after backend updates. Studio leaves previously shared network sessions intact.
+- Stop preview and disconnect in **Settings**. Windows can restore its connection from Studio. On Linux, release the dedicated link in the terminal where you started the helper, after exiting Studio.
 - Maintenance: `.\scripts\windows\robot-connect.ps1 -Help`. Captures, reports, dependencies and built UI files stay out of Git. Field records in the notes are local to the original workstation.

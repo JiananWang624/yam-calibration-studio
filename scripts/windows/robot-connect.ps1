@@ -77,7 +77,7 @@ try {
         ($isolated + "`n" + $stream + "`n" + $sync) | ssh.exe @opts -T -o BatchMode=yes $dest 'cd ~/newt-starter-yam-bimanual && .venv-control/bin/python -Bu - --test'
         if ($LASTEXITCODE) {throw 'Synthetic feedback pairing failed'}
         foreach ($testChannel in 'can0','can1','both') {
-            'test-only' | python -B (Join-Path $PSScriptRoot 'teach-console.py') $testChannel --dry @opts -T -o BatchMode=yes $dest
+            'test-only' | python -B (Join-Path $PSScriptRoot '../teach-console.py') $testChannel --dry @opts -T -o BatchMode=yes $dest
             if ($LASTEXITCODE) {throw "Console dry run failed on $testChannel"}
         }
     } elseif ($IdentifyCan) {

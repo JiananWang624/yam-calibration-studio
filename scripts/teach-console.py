@@ -30,7 +30,7 @@ def main():
     channel = sys.argv[1]
     if channel not in ("can0", "can1", "both"):
         raise SystemExit("Unknown arm")
-    source = (Path(__file__).resolve().parents[1]/'remote/yam_teach.py').read_bytes()
+    source = (Path(__file__).resolve().parent/'remote/yam_teach.py').read_bytes()
     code = encode_source(source)
     command = ("cd ~/newt-starter-yam-bimanual && exec .venv-control/bin/python -Bu -c "
                f'"import base64,zlib;exec(zlib.decompress(base64.b64decode(\'{code}\')))"')
@@ -59,8 +59,10 @@ def main():
             gone.set()
     if studio:
         threading.Thread(target=listen, daemon=True).start()
-    with subprocess.Popen(['ssh.exe', *sys.argv[3:], command], stdin=subprocess.PIPE,
-                          creationflags=subprocess.CREATE_NO_WINDOW if studio else 0) as ssh:
+    ssh_command = "ssh.exe" if sys.platform == "win32" else "ssh"
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if studio else 0
+    with subprocess.Popen([ssh_command, *sys.argv[3:], command], stdin=subprocess.PIPE,
+                          creationflags=flags) as ssh:
         try:
             ssh.stdin.write(password.encode() + b'\n')
             ssh.stdin.flush()

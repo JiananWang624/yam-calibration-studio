@@ -1,4 +1,5 @@
 ﻿"""Studio device owner. The browser never owns a camera process or the CAN heartbeat."""
+from contextlib import ExitStack
 import json
 import math
 import os
@@ -15,10 +16,13 @@ from scipy.spatial.transform import Rotation
 from calibration import yam_preview as view
 from calibration.yam_fk import FK
 from calibration.yam_calibrate import SERIAL
+from studio import linux
 from studio.motion import Motion, LIMITS, REAL_SPEED, START_LIMITS_DEG
 
 ROOT = view.ROOT
 WIN = ROOT/'scripts/windows'
+WINDOWS = sys.platform == 'win32'
+SSH = 'ssh.exe' if WINDOWS else 'ssh'
 HIDDEN = getattr(sp,'CREATE_NO_WINDOW',0)
 HOST = 'taco-Amd-Am5'
 
@@ -65,7 +69,9 @@ class Devices:
         self.ended = threading.Event()
         self.ssh = []
         self.owns_link = False
-        self.home = Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'YAM'
+        self.home = Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'YAM' if WINDOWS else linux.STATE_HOME
+        self.teach_password = None
+        self.require_teleop_idle = None
         self.dry = False
         view.errors = []
 
@@ -77,19 +83,28 @@ class Devices:
         if not self.demo:
             if self.teach not in ('off','fault') or self.arm_proc:
                 raise ValueError('示教运行中，禁止重配网络')
-            inactive = 'Inactive' in ps('Status')
-            self.owns_link |= inactive
-            output = ps('StudioLink')
-            lines = output.splitlines()
-            key = next((x[8:] for x in lines if x.startswith('YAM_KEY ')),None)
-            if not key or HOST not in lines or 'taco' not in lines:
-                raise RuntimeError('SSH 身份或主机名不符')
-            hosts = self.home/'studio.known_hosts'
-            hosts.write_text(key+'\n',encoding='ascii')
-            self.ssh = ['-F','NUL','-b','192.168.50.2','-o','BatchMode=yes','-o','ConnectTimeout=6',
-                        '-o','StrictHostKeyChecking=yes','-o','IdentitiesOnly=yes','-o','HostKeyAlgorithms=ssh-ed25519',
-                        '-o','UserKnownHostsFile="'+hosts.as_posix()+'"','-o','ServerAliveInterval=2',
-                        '-o','ServerAliveCountMax=2','-i',str(Path.home()/'.ssh/yam_taco'),'-T','taco@192.168.50.1']
+            if WINDOWS:
+                inactive = 'Inactive' in ps('Status')
+                self.owns_link |= inactive
+                output = ps('StudioLink')
+                lines = output.splitlines()
+                key = next((x[8:] for x in lines if x.startswith('YAM_KEY ')),None)
+                if not key or HOST not in lines or 'taco' not in lines:
+                    raise RuntimeError('SSH 身份或主机名不符')
+                hosts = self.home/'studio.known_hosts'
+                hosts.write_text(key+'\n',encoding='ascii')
+                self.ssh = ['-F','NUL','-b','192.168.50.2','-o','BatchMode=yes','-o','ConnectTimeout=6',
+                            '-o','StrictHostKeyChecking=yes','-o','IdentitiesOnly=yes','-o','HostKeyAlgorithms=ssh-ed25519',
+                            '-o','UserKnownHostsFile="'+hosts.as_posix()+'"','-o','ServerAliveInterval=2',
+                            '-o','ServerAliveCountMax=2','-i',str(Path.home()/'.ssh/yam_taco'),'-T','taco@192.168.50.1']
+            else:
+                self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+                ssh = linux.ssh_options(self.home)
+                result = sp.run([SSH, *ssh, 'hostname; whoami'], stdin=sp.DEVNULL,
+                                capture_output=True, timeout=10)
+                if result.returncode or result.stdout.splitlines() != [HOST.encode(), b'taco']:
+                    raise RuntimeError('SSH 身份或主机名不符：'+result.stderr.decode('utf8','replace')[-300:])
+                self.ssh = ssh
         self.connected = True
         self.network = '演示连接' if self.demo else 'SSH 已连接'
         return self.network
@@ -98,7 +113,7 @@ class Devices:
         if self.demo or not self.connected or self.arm_proc:
             return
         try:
-            response = sp.run(['ssh.exe', *self.ssh, 'hostname'], stdin=sp.DEVNULL, capture_output=True,
+            response = sp.run([SSH, *self.ssh, 'hostname'], stdin=sp.DEVNULL, capture_output=True,
                               creationflags=HIDDEN, timeout=10)
             ok = not response.returncode and response.stdout.strip()==HOST.encode()
         except (OSError,sp.TimeoutExpired):
@@ -112,7 +127,7 @@ class Devices:
         if self.teach != 'off' or self.arm_proc:
             raise ValueError('请先结束示教，故障时先检查设备及 CAN')
         self.video(False)
-        if not self.demo:
+        if not self.demo and WINDOWS:
             ps('Stop')
         self.owns_link = self.connected = False
         self.network = '未连接'
@@ -122,7 +137,19 @@ class Devices:
         if self.arm_proc or self.teach not in ('off','fault'):
             raise ValueError('示教期间不执行静态检查')
         if not self.demo:
-            ps('TeachCheck')
+            if WINDOWS:
+                ps('TeachCheck')
+            else:
+                if not self.ssh:
+                    raise ValueError('请先连接机器人')
+                report = linux.teach_check(self.ssh)
+                reports = ROOT/'reports'
+                reports.mkdir(exist_ok=True)
+                stamp = time.strftime('%Y%m%dT%H%M%SZ', time.gmtime())
+                (reports/f'{stamp}--teach-check.json').write_text(json.dumps(report, indent=2)+'\n',
+                                                               encoding='utf8')
+                if report.get('dirty'):
+                    self.log('远端工作区存在变更：'+', '.join(report['dirty']))
         self.teach = 'off'
         self.arms.clear()
         return '已核对驱动基线、映射与静态模型。两路 CAN 均 DOWN'
@@ -146,6 +173,8 @@ class Devices:
             raise ValueError('请先连接机器人')
         if self.camera in ('starting','running'):
             return '相机已启动'
+        if self.require_teleop_idle:
+            self.require_teleop_idle()
         self.video(False)
         view.stop.clear()
         view.errors.clear()
@@ -156,9 +185,10 @@ class Devices:
                 from studio.demo import render_loop
                 self.reader = launch(render_loop, self)
             else:
-                self.cam_proc = sp.Popen(['ssh.exe',*self.ssh,
+                self.cam_proc = sp.Popen([SSH,*self.ssh,
                     'cd ~/newt-starter-yam-bimanual && .venv-control/bin/python -B -'],
-                    stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,creationflags=HIDDEN)
+                    stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE,creationflags=HIDDEN,
+                    start_new_session=not WINDOWS)
                 launch(self._errors, self.cam_proc.stderr)
                 self.cam_proc.stdin.write((ROOT/'scripts/remote/yam_stream.py').read_bytes())
                 self.cam_proc.stdin.close()
@@ -207,14 +237,18 @@ class Devices:
                 self.arm_proc = None
                 self.arms.clear()
                 if self.guard:
-                    self.guard.Close()
+                    self.guard.close()
                     self.guard = None
                 self.log('示教结束，两路 CAN 已关闭' if clean else '示教异常，请核对两臂实际状态和 CAN，禁止自动重启')
                 self.ended.set()
 
     def start(self, dry=False, authorized=lambda: True):
+        if self.require_teleop_idle:
+            self.require_teleop_idle()
         if not self.connected or self.teach!='off' or self.arm_proc:
             raise ValueError('请先连接并确认未运行其他示教')
+        if not (self.demo or WINDOWS or dry or self.teach_password):
+            raise ValueError('Linux 真机示教需要从终端以 --enable-teaching 启动 Studio。')
         self.check()
         if not authorized():
             raise ValueError("控制页面已变更，启动已取消")
@@ -229,17 +263,26 @@ class Devices:
             self.teach = 'running'
             return '演示双臂运行中'
         try:
-            import win32crypt, win32file
-            self.guard = win32file.CreateFile(str(self.home/'teaching.lock'),win32file.GENERIC_READ|win32file.GENERIC_WRITE,
-                0,None,win32file.OPEN_ALWAYS,0,None)
-            if dry:
-                password = b'test-only'
+            self.guard = ExitStack()
+            if WINDOWS:
+                import win32crypt, win32file
+                handle = win32file.CreateFile(str(self.home/'teaching.lock'),win32file.GENERIC_READ|win32file.GENERIC_WRITE,
+                    0,None,win32file.OPEN_ALWAYS,0,None)
+                self.guard.callback(handle.Close)
+                if dry:
+                    password = b'test-only'
+                else:
+                    stored = (self.home/'taco-sudo.dpapi').read_text(encoding='ascii')
+                    password = win32crypt.CryptUnprotectData(bytes.fromhex(stored),None,None,None,0)[1].decode('utf-16-le').encode()
             else:
-                stored = (self.home/'taco-sudo.dpapi').read_text(encoding='ascii')
-                password = win32crypt.CryptUnprotectData(bytes.fromhex(stored),None,None,None,0)[1].decode('utf-16-le').encode()
-            proc = sp.Popen([sys.executable,'-Bu',str(WIN/'teach-console.py'),'both',
+                import fcntl
+                lock = self.guard.enter_context((self.home/'teaching.lock').open('a'))
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                password = b'test-only' if dry else self.teach_password
+            proc = sp.Popen([sys.executable,'-Bu',str(ROOT/'scripts/teach-console.py'),'both',
                             '--studio-test' if dry else '--studio',*self.ssh],
-                            cwd=ROOT,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=HIDDEN)
+                            cwd=ROOT,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=HIDDEN,
+                            start_new_session=not WINDOWS)
             self.arm_proc = proc
             launch(self._teach,proc)
             proc.stdin.write(password+b'\n')
@@ -249,7 +292,7 @@ class Devices:
                 self.arm_proc.stdin.close()
             else:
                 if self.guard:
-                    self.guard.Close()
+                    self.guard.close()
                     self.guard = None
                 self.teach = 'off'
             raise RuntimeError('无法启动示教，请检查示教占用、已存凭据与 SSH')
