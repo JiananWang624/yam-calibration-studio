@@ -51,7 +51,7 @@ def main():
     if not WINDOWS and args.enable_teaching and (args.demo or not sys.stdin.isatty()):
         parser.error('--enable-teaching requires a terminal and real-station mode')
     HOME.mkdir(mode=0o700, parents=True, exist_ok=True)
-    port=8767 if args.demo else 8768 if args.teleop_page else 8766
+    port=8767 if args.demo else 18768 if args.teleop_local and args.teleop_page and os.getenv("YAM_SSH_PAGE") == "1" else 8768 if args.teleop_page else 8766
     fragment='#teleop' if args.teleop_page else ''
     base=f'http://127.0.0.1:{port}'
     state=HOME/f'studio-{port}.json'

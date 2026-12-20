@@ -92,3 +92,22 @@ ls -lt ~/karma-v4/work/datasets/ | head
 ```
 
 回到笔记本的遥操作页确认控制服务在线，从 A 的第 4 步继续。手动启动后仍需在 Studio 中点「开始录制」。若控制服务不可用，先查日志和 CAN 状态，勿重复启动。机器人端的[启动脚本](robot/operator/collect-start.sh)和[控制台补丁](robot/0003-operator-console.patch)仅供维护，更新笔记本代码不会替换已部署的机器人运行时。
+
+## C · 从机器人电脑启动 Studio 页面
+
+本工位已将前端和 Python 环境部署到机器人电脑的 `~/yam-studio`。在机器人 SSH 终端运行以下一条命令。重复运行会显示现有页面链接，不会启动机械臂。
+
+```bash
+~/yam-studio/start-page
+```
+
+在笔记本浏览器打开终端打印的完整链接。它含登录凭证，请勿分享。页面只监听机器人本机回环地址，需要 SSH 转发。如果当前 SSH 连接没有转发，在笔记本另开终端执行下列命令并保持运行。已有 18768 转发时跳过。
+
+```bash
+ssh -F /dev/null -b 192.168.50.2 -o ExitOnForwardFailure=yes \
+  -o StrictHostKeyChecking=yes \
+  -o UserKnownHostsFile="$HOME/.local/state/yam-studio/studio.known_hosts" \
+  -N -L 127.0.0.1:18768:127.0.0.1:18768 taco@192.168.50.1
+```
+
+此转发只提供网页和数据下载。该模式下 ADB 在机器人电脑运行，不能直接使用插在笔记本上的 Quest。需要笔记本 USB 头显与实时视频时使用 A。页面日志在机器人电脑的 `~/.local/state/yam-studio/page.log`。

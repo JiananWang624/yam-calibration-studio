@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -eu
+umask 077
+cd "$(dirname "$(realpath "$0")")"
+export YAM_SSH_PAGE=1
+export KARMA_V4_ROOT="$HOME/karma-v4" KARMA_WORK_DIR="$HOME/karma-v4/work"
+export KARMA_BIN="$KARMA_V4_ROOT/run.sh"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/yam-studio"
+mkdir -p "$state"
+py=.venv/bin/python
+[[ -x "$py" ]] || py=studio/.venv/bin/python
+[[ -x "$py" ]] || { echo "Missing Studio Python environment" >&2; exit 1; }
+if ! curl -fsS --max-time 1 http://127.0.0.1:18768/health 2>/dev/null | grep -qx 'YAM Studio'; then
+  nohup "$py" -B -m studio.launcher --teleop-local --teleop-page --offline --headless </dev/null >"$state/page.log" 2>&1 &
+fi
+"$py" - "$state" <<'PY'
+from pathlib import Path
+import sys, time, json, urllib.request
+folder=Path(sys.argv[1])
+base='http://127.0.0.1:18768'
+for _ in range(100):
+    try:
+        key=json.loads((folder/'studio-18768.json').read_text())['key']
+        req=urllib.request.Request(base+'/api/teleop/status',headers={'Cookie':'yam_18768='+key})
+        with urllib.request.urlopen(req,timeout=2) as res:
+            json.load(res)
+        print('Studio ready on 127.0.0.1:18768')
+        if sys.stdout.isatty():
+            print(base+'/open?key='+key+'#teleop')
+        break
+    except (OSError,ValueError,KeyError):
+        time.sleep(.15)
+else:
+    sys.exit('Check '+str(folder/'page.log'))
+PY

@@ -152,6 +152,10 @@ class Local:
         return True
 
     def start(self, task):
+        if os.getenv('YAM_SSH_PAGE') == '1':
+            # On the host, run.sh owns the container bind paths and preflight lock.
+            run('bash', 'operator/collect-start.sh', task, cwd=self.root, timeout=15)
+            return
         env = dict(os.environ, KARMA_WORK_DIR=str(self.work), KARMA_WORKSPACE=str(self.work),
                    KARMA_V4_ROOT=str(self.root))
         run('bash', 'operator/collect-start.sh', '--in-image', task, cwd=self.root, env=env, timeout=15)
