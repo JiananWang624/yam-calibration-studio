@@ -1,13 +1,13 @@
 # YAM 标定项目交接
 
-目标是用同一块固定 ChArUco 板，求两腕相机到各自夹爪的变换、两基座相对位姿和顶部相机外参。世界系取左基座，`A_T_B` 将 B 系点变换到 A 系，单位 m、rad。先读[当前状态](docs/STATUS.md)和[问题与解决方案](docs/ISSUES.md)，页面操作见[操作手册](docs/USER_GUIDE.md)，功能细节见 [README](README.md)。
+目标是用同一块固定 ChArUco 板，求两腕相机到各自夹爪的变换、两基座相对位姿和顶部相机外参。世界系取左基座，`A_T_B` 将 B 系点变换到 A 系，单位 m、rad。先读[当前状态](docs/chinese/STATUS.md)和[问题与解决方案](docs/chinese/ISSUES.md)，页面操作见[操作手册](docs/chinese/USER_GUIDE.md)，功能细节见 [README](README.md)。
 
 ## 设备与边界
 
 Windows 工作站经专用网线和 SSH 连接 Ubuntu 主机 `taco-Amd-Am5`。机器人仓库为 `~/newt-starter-yam-bimanual`，控制环境为 `.venv-control`。本目录保存客户端、经 SSH 传入的脚本及实验记录。修改本地脚本不会更新远端控制仓库。
 
-- 按顶部 D435 画面，左腕 D405 A 对应 can0，右腕 D405 B 对应 can1。远端默认相反。换线后按[实机事实](docs/PROJECT_FACTS.md)核对 USB 序列号和现场闪灯。相机按 SDK 序列号选择。
-- 默认回位越界，初始化驱动可能使能电机和启动夹爪标定。不得用驱动初始化检查连接。真机操作遵守授权与现场条件，先核对[安全和同步前提](docs/STATUS.md#未完成与已知限制)。
+- 按顶部 D435 画面，左腕 D405 A 对应 can0，右腕 D405 B 对应 can1。远端默认相反。换线后按[实机事实](docs/chinese/PROJECT_FACTS.md)核对 USB 序列号和现场闪灯。相机按 SDK 序列号选择。
+- 默认回位越界，初始化驱动可能使能电机和启动夹爪标定。不得用驱动初始化检查连接。真机操作遵守授权与现场条件，先核对[安全和同步前提](docs/chinese/STATUS.md#未完成与已知限制)。
 - xout 与驱动角转换未验收。采集使用驱动反馈与曝光的软件时间配对，同步精度未验收。模型一致性和合成测试不证明真机精度。
 
 ## 按任务找代码
@@ -45,4 +45,4 @@ studio\.venv\Scripts\python.exe -B -m calibration.yam_fk
 
 ## 项目记忆
 
-当前能力、限制和下一步更新到[状态](docs/STATUS.md)，替换过时内容，不写流水账。重要、反复出现的问题按“现象 · 根因 · 处理 · 状态”记入[问题与解决方案](docs/ISSUES.md)。设备与版本更新到[事实](docs/PROJECT_FACTS.md)，现场对应以实物观察和识别日志为准，软件行为以对应版本源码为准。冲突未解决时明确标注。方法、阈值与验收标准更新到[标定方法](docs/CALIBRATION.md)。原始证据写入本地 reports/（不进 Git），文档中只按文件名引用。页面流程变化时同步更新[操作手册](docs/USER_GUIDE.md)和截图。docs/ 下每份中文文档都有同名 `.en.md` 英文版（截图在 docs/images/en/），修改时两种语言同步更新。
+当前能力、限制和下一步更新到[状态](docs/chinese/STATUS.md)，替换过时内容，不写流水账。重要、反复出现的问题按“现象 · 根因 · 处理 · 状态”记入[问题与解决方案](docs/chinese/ISSUES.md)。设备与版本更新到[事实](docs/chinese/PROJECT_FACTS.md)，现场对应以实物观察和识别日志为准，软件行为以对应版本源码为准。冲突未解决时明确标注。方法、阈值与验收标准更新到[标定方法](docs/chinese/CALIBRATION.md)。原始证据写入本地 reports/（不进 Git），文档中只按文件名引用。页面流程变化时同步更新[操作手册](docs/chinese/USER_GUIDE.md)和截图。文档分为 docs/chinese/ 与 docs/english/ 两套，文件名与截图目录一一对应，修改时两种语言同步更新。

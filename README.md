@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Docs: [user guide with screenshots](docs/USER_GUIDE.en.md) · [issues and fixes](docs/ISSUES.en.md) · [status](docs/STATUS.en.md) · [calibration method](docs/CALIBRATION.en.md) · [station facts](docs/PROJECT_FACTS.en.md)
+Docs: [user guide with screenshots](docs/english/USER_GUIDE.md) · [issues and fixes](docs/english/ISSUES.md) · [status](docs/english/STATUS.md) · [calibration method](docs/english/CALIBRATION.md) · [station facts](docs/english/PROJECT_FACTS.md)
 
 ## Quick start · Windows
 
@@ -17,7 +17,7 @@ Exit Studio from the tray before installing or updating. Demo uses separate data
 
 **Real hardware:** double-click **YAM Studio** in the project root. Studio attempts a wired connection and three previews, not motor activation. Networking may prompt for administrator access. Relaunching reuses the running service; refreshing the page does not replace it.
 
-This client targets one station and does not include the robot's driver repository. Before using another station, verify [device and credential requirements](docs/PROJECT_FACTS.md), [network adapter](scripts/windows/direct-link.ps1), [connection checks](scripts/windows/robot-connect.ps1), [teaching baseline](config/teach_baseline.json) and [station configuration](config/). Do not reuse another unit's serial numbers, camera intrinsics or limits.
+This client targets one station and does not include the robot's driver repository. Before using another station, verify [device and credential requirements](docs/english/PROJECT_FACTS.md), [network adapter](scripts/windows/direct-link.ps1), [connection checks](scripts/windows/robot-connect.ps1), [teaching baseline](config/teach_baseline.json) and [station configuration](config/). Do not reuse another unit's serial numbers, camera intrinsics or limits.
 
 ## Set up
 
@@ -39,7 +39,7 @@ Open **Calibrate → Automatic → Preview route**, click **Play route · 4×** 
 
 - Verify both arms are holding and all three views are online. Check the overhead camera head fits the model: a cylinder of 100 mm diameter on the post axis, 660–710 mm above the base plane ([station](config/station.json)). If it does not, do not use this template.
 - Check the entire route **from the current pose**, including transitions, before starting. A check from the template's reference pose is not a substitute. Keep Studio in focus and monitor the run.
-- One arm moves while the other holds. The sequence includes training, separate holdout poses and transit steps. Check progress and inspect any rejection before continuing. A pause stops further commands, not gravity compensation. While paused you may move an arm manually, for example back to rest to cool down; **Resume** then re-checks the remaining route from the current pose. Or use **End sequence** before switching to other controls. Before each capture Studio waits until both arms have been still for 2 s. After solving, both arms return to the hold pose recorded when the task started; when not running (paused, ended or done) you can also click **Return to start pose**. In extended poses the left J2 carries about 15 N·m, so do not leave it paused there for long; the temperature cards turn amber at 58 °C. See [issues and fixes](docs/ISSUES.en.md).
+- One arm moves while the other holds. The sequence includes training, separate holdout poses and transit steps. Check progress and inspect any rejection before continuing. A pause stops further commands, not gravity compensation. While paused you may move an arm manually, for example back to rest to cool down; **Resume** then re-checks the remaining route from the current pose. Or use **End sequence** before switching to other controls. Before each capture Studio waits until both arms have been still for 2 s. After solving, both arms return to the hold pose recorded when the task started; when not running (paused, ended or done) you can also click **Return to start pose**. In extended poses the left J2 carries about 15 N·m, so do not leave it paused there for long; the temperature cards turn amber at 58 °C. See [issues and fixes](docs/english/ISSUES.md).
 - Review the resulting candidate in **Calibrate → Results**. A model check or Demo run does not establish physical clearance, timing accuracy or tracking on hardware.
 
 ## Manual capture
@@ -52,7 +52,7 @@ Open **Calibrate → Automatic → Preview route**, click **Play route · 4×** 
 
 ## Results and data
 
-**Results** shows intrinsics even without a solution. After solving, inspect color extrinsics, held-out errors and the shared 3D frame view. `A_T_B` maps B into A; the world origin is the left base. Wrist cameras move with their grippers. **Full JSON / YAML** exports the calibration bundle. Verify timing and independent depth accuracy before deployment; see [calibration criteria](docs/CALIBRATION.md).
+**Results** shows intrinsics even without a solution. After solving, inspect color extrinsics, held-out errors and the shared 3D frame view. `A_T_B` maps B into A; the world origin is the left base. Wrist cameras move with their grippers. **Full JSON / YAML** exports the calibration bundle. Verify timing and independent depth accuracy before deployment; see [calibration criteria](docs/english/CALIBRATION.md).
 
 **Delete latest sample** or a thumbnail's **Delete** excludes one observation, not a whole batch. Use **Data → Excluded** to restore it. Solve again after changing the sample set. Task deletion moves the task to **Trash**. Permanent deletion requires the task name and cannot be undone.
 
