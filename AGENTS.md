@@ -45,4 +45,4 @@ studio\.venv\Scripts\python.exe -B -m calibration.yam_fk
 
 ## 项目记忆
 
-当前能力、限制和下一步更新到[状态](docs/STATUS.md)，替换过时内容，不写流水账。重要、反复出现的问题按“现象 · 根因 · 处理 · 状态”记入[问题与解决方案](docs/ISSUES.md)。设备与版本更新到[事实](docs/PROJECT_FACTS.md)，现场对应以实物观察和识别日志为准，软件行为以对应版本源码为准。冲突未解决时明确标注。方法、阈值与验收标准更新到[标定方法](docs/CALIBRATION.md)。原始证据写入本地 reports/（不进 Git），文档中只按文件名引用。页面流程变化时同步更新[操作手册](docs/USER_GUIDE.md)和截图。
+当前能力、限制和下一步更新到[状态](docs/STATUS.md)，替换过时内容，不写流水账。重要、反复出现的问题按“现象 · 根因 · 处理 · 状态”记入[问题与解决方案](docs/ISSUES.md)。设备与版本更新到[事实](docs/PROJECT_FACTS.md)，现场对应以实物观察和识别日志为准，软件行为以对应版本源码为准。冲突未解决时明确标注。方法、阈值与验收标准更新到[标定方法](docs/CALIBRATION.md)。原始证据写入本地 reports/（不进 Git），文档中只按文件名引用。页面流程变化时同步更新[操作手册](docs/USER_GUIDE.md)和截图。docs/ 下每份中文文档都有同名 `.en.md` 英文版（截图在 docs/images/en/），修改时两种语言同步更新。

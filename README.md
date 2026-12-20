@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Docs (Chinese): [user guide with screenshots](docs/USER_GUIDE.md) · [issues and fixes](docs/ISSUES.md) · [status](docs/STATUS.md) · [calibration method](docs/CALIBRATION.md) · [station facts](docs/PROJECT_FACTS.md)
+Docs: [user guide with screenshots](docs/USER_GUIDE.en.md) · [issues and fixes](docs/ISSUES.en.md) · [status](docs/STATUS.en.md) · [calibration method](docs/CALIBRATION.en.md) · [station facts](docs/PROJECT_FACTS.en.md)
 
 ## Quick start · Windows
 
@@ -39,7 +39,7 @@ Open **Calibrate → Automatic → Preview route**, click **Play route · 4×** 
 
 - Verify both arms are holding and all three views are online. Check the overhead camera head fits the model: a cylinder of 100 mm diameter on the post axis, 660–710 mm above the base plane ([station](config/station.json)). If it does not, do not use this template.
 - Check the entire route **from the current pose**, including transitions, before starting. A check from the template's reference pose is not a substitute. Keep Studio in focus and monitor the run.
-- One arm moves while the other holds. The sequence includes training, separate holdout poses and transit steps. Check progress and inspect any rejection before continuing. A pause stops further commands, not gravity compensation. While paused you may move an arm manually, for example back to rest to cool down; **Resume** then re-checks the remaining route from the current pose. Or use **End sequence** before switching to other controls. Before each capture Studio waits until both arms have been still for 2 s. After solving, both arms return to the hold pose recorded when the task started; when not running (paused, ended or done) you can also click **Return to start pose**. In extended poses the left J2 carries about 15 N·m, so do not leave it paused there for long; the temperature cards turn amber at 58 °C. See [issues and fixes](docs/ISSUES.md).
+- One arm moves while the other holds. The sequence includes training, separate holdout poses and transit steps. Check progress and inspect any rejection before continuing. A pause stops further commands, not gravity compensation. While paused you may move an arm manually, for example back to rest to cool down; **Resume** then re-checks the remaining route from the current pose. Or use **End sequence** before switching to other controls. Before each capture Studio waits until both arms have been still for 2 s. After solving, both arms return to the hold pose recorded when the task started; when not running (paused, ended or done) you can also click **Return to start pose**. In extended poses the left J2 carries about 15 N·m, so do not leave it paused there for long; the temperature cards turn amber at 58 °C. See [issues and fixes](docs/ISSUES.en.md).
 - Review the resulting candidate in **Calibrate → Results**. A model check or Demo run does not establish physical clearance, timing accuracy or tracking on hardware.
 
 ## Manual capture
