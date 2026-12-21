@@ -2,13 +2,21 @@
 
 [简体中文](USER_GUIDE.zh-CN.md) · **English**
 
-[Linux startup instructions for Ethernet and SSH](INSTRUCTIONS.md)
+| Choose a workflow | Start here | Finish here |
+| --- | --- | --- |
+| **1. Calibration** | [Connect and preview](#calibration) | [Review and export transforms](#7-review-and-export-results) |
+| **2. VR teleoperation and recording** | [Connect Quest and start a session](#quest-teleoperation) | [Save takes and download data](#recordings) |
 
-This guide walks through dual-arm automatic calibration in the order you use the pages. The screenshots come from demo mode, which shows **Demo** at the top right. The real-robot pages have the same layout plus two items: the board placement guide and the motor temperature cards. See the [README](README.md) for feature details, [issues and fixes](docs/english/ISSUES.md) for messages and troubleshooting, and [status](docs/english/STATUS.md) for current accuracy and limits.
+[Launch commands](INSTRUCTIONS.en.md) · [Troubleshooting](docs/english/ISSUES.md) · [Verification status](docs/english/STATUS.md)
+
+Choose one workflow. You can record demonstrations without running the calibration sequence first. End gravity compensation before starting a KARMA session. Screenshots use demo data.
 
 > The web page is not an emergency stop. **Pause** only stops new targets; the arms stay powered and keep holding. Before each power-up, confirm both arms are independently supported, fall protection is in place and nobody is in the workspace.
 
-## Workflow at a glance
+<a id="calibration"></a>
+## Part 1 · Calibration
+
+For Linux teaching, follow the [calibration launcher instructions](INSTRUCTIONS.en.md#calibration). The table below describes the Windows shortcut.
 
 | Step | Where | What to do |
 |---|---|---|
@@ -21,7 +29,7 @@ This guide walks through dual-arm automatic calibration in the order you use the
 | 7 | **Calibrate → Results** | Check holdout errors and export JSON / YAML |
 | 8 | **Arms → End gravity compensation** | Only once both arms are at rest and carried by their supports |
 
-## 1. Start-up and layout
+### 1. Start-up and layout
 
 See the [Windows](docs/english/REFERENCE.md#quick-start--windows) or [Ubuntu/Linux](docs/english/REFERENCE.md#quick-start--ubuntulinux) instructions to install Studio and start Demo or the station client. The page opens in English. Use **Language** at the top right to switch.
 
@@ -32,7 +40,7 @@ See the [Windows](docs/english/REFERENCE.md#quick-start--windows) or [Ubuntu/Lin
 - **Activity log** at the bottom: expand it to see the last 30 entries. Check it first whenever a message appears.
 - Only one page can control the robot. If another window opened Studio, click **Take control here**; the other window becomes read-only.
 
-## 2. Connection and camera previews
+### 2. Connection and camera previews
 
 The page connects and starts the previews automatically. If it doesn't, click **Connect robot** and then **Start preview**. From left to right the views are the left wrist (A), the overhead camera and the right wrist (B). Detected board corners are drawn on top.
 
@@ -40,7 +48,7 @@ The page connects and starts the previews automatically. If it doesn't, click **
 
 A connection or preflight failure usually means another control program (for example the vendor Viser page) still holds the CAN bus. See [issues](docs/english/ISSUES.md#connection-and-can-bus-ownership).
 
-## 3. Gravity compensation and holding
+### 3. Gravity compensation and holding
 
 Open **Arms** and click **Start dual-arm gravity compensation**. Tick the on-site confirmation, type `BOTH` and click **Confirm start**. Both arms are enabled together, and the grippers may open and close.
 
@@ -52,7 +60,7 @@ When both arms report feedback, support them in the folded rest pose and click *
 
 **Automatic calibration returns to wherever it started.** Start from the folded rest pose, so that both the end of a run and **Return to start pose** bring the arms back to an unloaded position.
 
-## 4. Choose a profile and place the board
+### 4. Choose a profile and place the board
 
 Open **Calibrate → Automatic**:
 
@@ -69,7 +77,7 @@ Open **Calibrate → Automatic**:
 
 The board must not move during a run (tolerance 5 mm, 2°); otherwise Studio reports `Board moved` and pauses.
 
-## 5. Preview the route
+### 5. Preview the route
 
 Click **Preview route**, then **Play route · 4×** to replay the whole route. Drag to rotate and scroll to zoom. The red post and the cylinder above it are keep-out zones; the blue lines are the planned gripper paths.
 
@@ -81,7 +89,7 @@ The **Enlarge** button at the top right of the preview switches to a full-window
 
 You can start only after every start condition listed on the page is met (both arms holding, preview loaded, board in place, and so on).
 
-## 6. Run automatic calibration
+### 6. Run automatic calibration
 
 Click **Start auto calibration**, check the dialog (profile, number of steps, speed, overhead camera envelope) and click **Confirm & run**. Studio first checks the full route from the current pose and creates a new task automatically.
 
@@ -103,7 +111,7 @@ When all steps are done, Studio solves, moves both arms back to the start pose a
 
 ![Done](docs/english/images/10-done.png)
 
-## 7. Review and export results
+### 7. Review and export results
 
 Open **Calibrate → Results**. Each camera shows the median and P95 holdout reprojection error; the acceptance limit is a median of 5 px or less. Below are the intrinsics and the extrinsic matrices `left_gripper_T_color`, `right_gripper_T_color`, `left_base_T_top_color` (and `left_base_T_right_base`). Convention: `A_T_B` maps points from frame B into frame A, the world frame is the left base, units are m and rad.
 
@@ -111,7 +119,7 @@ Open **Calibrate → Results**. Each camera shows the median and P95 holdout rep
 
 **Full JSON / YAML** exports all intrinsics and extrinsics at once. Results are marked **Validation only · Not deployed**: until timing accuracy and depth validation at a different board position (≤1 cm) pass, they are candidates only. See the [calibration method](docs/english/CALIBRATION.md).
 
-## 8. Data and settings
+### 8. Data and settings
 
 The **Data** page manages tasks: switch tasks, exclude or restore single samples. Deleted tasks go to the trash first. Solve again after changing samples.
 
@@ -121,7 +129,7 @@ The **Settings** page reads and syncs camera intrinsics, runs the connection and
 
 ![Settings](docs/english/images/13-settings.png)
 
-## 9. Shutting down
+### 9. Shutting down
 
 1. If a sequence is running, click **Pause** or **End sequence** first. If the arms are not folded, click **Return to start pose**.
 2. Confirm both arms are at rest and carried independently by their supports.
@@ -131,13 +139,14 @@ The **Settings** page reads and syncs camera intrinsics, runs the connection and
 
 After changing code or configuration, end teaching as above and restart Studio.
 
-## Quest teleoperation
+<a id="quest-teleoperation"></a>
+## Part 2 · VR teleoperation and recording
 
-In **Teleop**, choose **Start shared preview** to switch from calibration video without enabling the arms. Wear the Quest and select **Open headset page**. Enable **Camera streaming** in headset settings if needed. Desktop camera switches affect only the current window. Confirming a teleoperation session briefly interrupts video while the relay changes. Reopen the headset page once the relay is ready if video does not return.
+[Launch Teleop on the laptop](INSTRUCTIONS.en.md#teleop) with the Quest connected there. The robot-hosted web page alone cannot forward a laptop USB headset.
 
-The dashboard and Teleop share one video connection across page switches. In a read-only window, select **Take control here** in the session controls. Confirming a session automatically releases calibration preview and switches to teleoperation video.
+![Teleop controls and recording](docs/english/images/tour/teleop.png)
 
-In **Data management → Teleop recordings**, select a session to play or download each view. A video copy contains images only. Pull the LeRobot dataset after ending the session and refresh the list. The dataset replaces its preview in the list. Frame counts and durations cover the session. Video files can span multiple takes. Select **Download joint data (CSV)** for episode, frame, timestamp (seconds), global index, and measured and commanded joint angles (radians) and gripper values across the entire session.
+### Connect and start
 
 1. Connect the Quest to the computer running Studio via USB-C. Put on the headset and allow USB debugging until ADB shows `device`.
 2. In remote mode, check the dedicated Ethernet connection to `192.168.50.1`. Studio marks link speeds below 1000 Mb/s in amber. In local mode, check that `can0` and `can1` are up on the robot PC.
@@ -146,15 +155,30 @@ In **Data management → Teleop recordings**, select a session to play or downlo
 5. Enter the default task in **Task description**. When someone is at the emergency stop, select **Start session** and tick the confirmation.
 6. Select **Open headset page**, then choose **Start Teleop** in the headset. Check the Quest frame age, camera feeds and measured joints in Studio.
 
+### Optional camera preview before starting
+
+In **Teleop**, choose **Start shared preview** to switch from calibration video without enabling the arms. Wear the Quest and select **Open headset page**. Enable **Camera streaming** in headset settings if needed. Desktop camera switches affect only the current window. Confirming a teleoperation session briefly interrupts video while the relay changes. Reopen the headset page once the relay is ready if video does not return.
+
+The dashboard and Teleop share one video connection across page switches. In a read-only window, select **Take control here** in the session controls. Confirming a session automatically releases calibration preview and switches to teleoperation video.
+
+<a id="recordings"></a>
+### Record, save and export
+
+Starting a session does not start a take. Save the current take **before** parking.
+
+Set a task and select **Start take**, then **Save take** or **Discard take**. A blank task uses the session default. Discard shows the frame count and requires confirmation. After the session ends, remote mode can **Pull dataset** for the path reported during the session in this Studio window. Local mode shows the dataset path for direct access.
+
 **Pause** freezes both arms while they stay powered and ignores Quest input. Recording continues and includes the frozen segment. Release both grips to **Resume**, then grip again to move. If the control link goes stale for more than 1.5 s, Studio shows a red alert and the console issues no automatic pause. The control window can still request **Park & power off**. **Exit VR** leaves the robot powered and holding.
 
 Use **Return to home (stay powered)** for the left arm, right arm or both. Release both grips before confirming. During HOME, the other arm holds, the session and recording continue, and a paused session stays paused when homing finishes. **Park & power off** returns both arms to the same pose, powers down, ends the session and discards the unsaved take. Check the park status until it shows the session has ended.
 
-Set a task and select **Start take**, then **Save take** or **Discard take**. A blank task uses the session default. Discard shows the frame count and requires confirmation. After the session ends, remote mode can **Pull dataset** for the path reported during the session in this Studio window. Local mode shows the dataset path for direct access.
+In **Data management → Teleop recordings**, select a session to play or download each view. A video copy contains images only. Pull the LeRobot dataset after ending the session and refresh the list. The dataset replaces its preview in the list. Frame counts and durations cover the session. Video files can span multiple takes. Select **Download joint data (CSV)** for episode, frame, timestamp (seconds), global index, and measured and commanded joint angles (radians) and gripper values across the entire session.
+
+On the robot PC, Studio reads completed sessions from `~/karma-v4/work/datasets/` directly. Refresh the recording list after the session closes.
 
 ## Practise in demo mode
 
-You can walk through the whole flow without a robot:
+Use the simulated devices to explore the controls. Demo mode does not produce real recordings.
 
 ```powershell
 .\studio\.venv\Scripts\python.exe -B -m studio.launcher --demo

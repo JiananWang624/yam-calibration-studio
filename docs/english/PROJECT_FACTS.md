@@ -2,6 +2,8 @@
 
 [简体中文](../chinese/PROJECT_FACTS.md) · **English**
 
+[1. Calibration](../../USER_GUIDE.md#calibration) · [2. VR teleoperation and recording](../../USER_GUIDE.md#quest-teleoperation) · [Launch commands](../../INSTRUCTIONS.en.md)
+
 This is the configuration of this station. When moving to other hardware, re-check the network adapter, host fingerprint, device identifiers, limits and intrinsics. Operation is described in the [README](../../README.md).
 
 ## Host and network
@@ -59,3 +61,7 @@ Left and right are defined by the overhead view. CANable 2.5, candleLight / gs_u
 USB paths 2-3.1, 2-3.3 and 2-3.4 correspond to system serials 401323024190, 262723078542 and 133323070514. All three share a USB 3 hub and are selected by SDK serial. The host has `99-yam-realsense.rules`; after re-plugging, re-check permissions with `-Inspect`. 848×480, 15 fps, BGR8 + unregistered Z16, no hardware sync.
 
 The [intrinsics snapshot](../../config/camera_intrinsics.json) contains colour and depth intrinsics, distortion, scale and the depth-to-colour transform. [Sync checks](../../studio/intrinsics.py) match by serial and back up by SHA-256 to `config/intrinsics_history` before updating. Old tasks are checked against the manifest's `config_sha256`; re-verify after changing hardware or resolution.
+
+## Which computer owns the devices?
+
+The robot PC hosts the cameras and CAN interfaces. Calibration teaching uses the station driver environment. VR control uses KARMA v4 in `~/karma-v4`. For a Quest attached to the laptop, the laptop owns ADB and runs Studio. The optional robot-hosted page uses local cameras and reads `work/datasets/` under the KARMA directory.

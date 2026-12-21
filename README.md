@@ -1,20 +1,19 @@
 # YAM Studio
 
-**Calibrate a dual-arm YAM robot, operate it with Meta Quest controllers, and record demonstrations for robot learning.**
+YAM Studio is a browser workspace for a dual-arm YAM robot with two wrist cameras and one overhead camera. Choose a workflow based on what you want to produce.
 
-YAM Studio brings two wrist cameras, an overhead camera, and both arms into one browser window. Preview a motion in 3D, check camera alignment, then record a task with video, measured joint positions, and the commands sent to the robot.
+| Workflow | What you do | What you get |
+| --- | --- | --- |
+| [1. Calibration](#1-calibration) | Align the three cameras and the two robot bases | Camera transforms, validation errors and JSON/YAML exports |
+| [2. VR teleoperation and recording](#2-vr-teleoperation-and-recording) | Control both arms with a Meta Quest and save demonstrations | LeRobot v3 sessions, three videos and joint data in CSV |
 
-[Station setup](INSTRUCTIONS.md) · [User guide](USER_GUIDE.md) · [Technical reference](docs/english/REFERENCE.md) · [简体中文](README.zh-CN.md)
+[Start Studio](INSTRUCTIONS.en.md) · [User guide](USER_GUIDE.md) · [Technical reference](docs/english/REFERENCE.md) · [简体中文](README.zh-CN.md)
 
-## Interface tour
+## 1. Calibration
 
-### Teleop · Operate and record
+Use a fixed ChArUco board to estimate the pose of each wrist camera relative to its gripper and the overhead camera relative to the left base. Collect samples automatically or by hand. Check the results on held-out poses before using a transform.
 
-Check the headset connection, monitor three camera views, and start or save a take. A second browser window can follow the session while the operator keeps control. [Quest walkthrough](USER_GUIDE.md#quest-teleoperation)
-
-![Teleop page with session controls, left wrist, overhead and right wrist video, recording controls and session status](docs/english/images/tour/teleop.png)
-
-The screenshots use simulated cameras and example calibration tasks. Select any image to view it at full size.
+[Calibration walkthrough](USER_GUIDE.md#calibration) · [Method and acceptance criteria](docs/english/CALIBRATION.md) · [Current limits](docs/english/STATUS.md)
 
 | Studio · Live workspace | Arms · Joint targets |
 | --- | --- |
@@ -23,12 +22,24 @@ The screenshots use simulated cameras and example calibration tasks. Select any 
 | **Calibrate · Automatic** | **Calibrate · Manual** |
 | [![Automatic calibration profile, motion speed and camera previews](docs/english/images/tour/calibrate.png)](docs/english/images/tour/calibrate.png) | [![Manual calibration steps and sample capture panel](docs/english/images/tour/manual.png)](docs/english/images/tour/manual.png) |
 | Choose a pose profile, preview the route, and collect calibration samples. [Automatic calibration](USER_GUIDE.md#6-run-automatic-calibration) | Choose individual poses and reserve samples for validation. [Manual capture](docs/english/REFERENCE.md#manual-capture) |
-| **Calibrate · Results** | **Data · Tasks and recordings** |
+| **Calibrate · Results** | **Data · Calibration samples** |
 | [![Per-camera calibration errors and export controls](docs/english/images/11-results.png)](docs/english/images/11-results.png) | [![Saved calibration tasks and captured board images](docs/english/images/12-data.png)](docs/english/images/12-data.png) |
-| Compare validation errors across cameras and export camera transforms. [Review results](USER_GUIDE.md#7-review-and-export-results) | Inspect calibration samples or replay recorded views. Complete LeRobot v3 sessions also support joint CSV download. [Recording export](USER_GUIDE.md#quest-teleoperation) |
+| Compare validation errors across cameras and export camera transforms. [Review results](USER_GUIDE.md#7-review-and-export-results) | Inspect captured frames and compare training and holdout samples. [Data and settings](USER_GUIDE.md#8-data-and-settings) |
 | **Settings · Devices and diagnostics** | **Calibrate · Route preview** |
 | [![Robot connection, camera configuration and intrinsic parameters](docs/english/images/tour/settings.png)](docs/english/images/tour/settings.png) | [![3D preview of a calibration route around the station](docs/english/images/07-preview.png)](docs/english/images/07-preview.png) |
 | Check the robot connection, camera assignments, and intrinsics. [Device settings](USER_GUIDE.md#8-data-and-settings) | Inspect the planned arm poses and clearance around the center column. [Preview a route](USER_GUIDE.md#5-preview-the-route) |
+
+## 2. VR teleoperation and recording
+
+Use the Quest controllers to move both arms. A second browser window can monitor the three camera views. **Start session** enables teleoperation. **Start take** begins recording. Save each take before parking the arms.
+
+![Teleop with three camera views, session controls and take recording](docs/english/images/tour/teleop.png)
+
+In **Data → Teleop recordings**, replay or download each view and export the measured and commanded joint angles and gripper values. The CSV covers the whole session, with a take number and timestamp for each frame.
+
+[Quest setup](USER_GUIDE.md#quest-teleoperation) · [Save and export](USER_GUIDE.md#recordings) · [Troubleshooting](docs/english/ISSUES.md#teleop)
+
+*Screenshots show simulated cameras and example calibration tasks.*
 
 ## Get started
 
@@ -45,14 +56,14 @@ studio/.venv/bin/python -B -m studio.launcher --demo
 studio/.venv/bin/python -B -m studio.launcher --teleop-page
 ```
 
-Already logged into the configured robot PC over SSH? Run `~/yam-studio/start-page` and follow the [port forwarding instructions](INSTRUCTIONS.md). This forwards the web interface only. Use the laptop workflow for a USB headset attached to the laptop.
+Already logged into the configured robot PC over SSH? Run `~/yam-studio/start-page` and follow the [port forwarding instructions](INSTRUCTIONS.en.md). This forwards the web interface only. Use the laptop workflow for a USB headset attached to the laptop.
 
 ## Documentation
 
 | I want to… | Open |
 | --- | --- |
 | Install Studio or run a demo | [Linux](docs/english/REFERENCE.md#quick-start--ubuntulinux) · [Windows](docs/english/REFERENCE.md#quick-start--windows) |
-| Connect over Ethernet or SSH | [Station commands](INSTRUCTIONS.md) · [Hardware and configuration](docs/english/PROJECT_FACTS.md) |
+| Connect over Ethernet or SSH | [Station commands](INSTRUCTIONS.en.md) · [Hardware and configuration](docs/english/PROJECT_FACTS.md) |
 | Follow the complete workflow | [Illustrated user guide](USER_GUIDE.md) · [Quest and recording](USER_GUIDE.md#quest-teleoperation) |
 | Understand the calibration method | [Coordinate frames and validation](docs/english/CALIBRATION.md) · [Configuration files](config/) |
-| Diagnose a problem | [Known issues and fixes](docs/english/ISSUES.md) · [Calibration status and limits](docs/english/STATUS.md) |
+| Diagnose a problem | [Known issues and fixes](docs/english/ISSUES.md) · [Verification status and limits](docs/english/STATUS.md) |

@@ -1,10 +1,14 @@
-# YAM 标定项目交接
+# YAM Studio 项目交接
 
-目标是用同一块固定 ChArUco 板，求两腕相机到各自夹爪的变换、两基座相对位姿和顶部相机外参。世界系取左基座，`A_T_B` 将 B 系点变换到 A 系，单位 m、rad。先读[当前状态](docs/chinese/STATUS.md)和[问题与解决方案](docs/chinese/ISSUES.md)，页面操作见[操作手册](USER_GUIDE.zh-CN.md)，功能细节见 [README](README.md)。
+两条独立流程共用相机和机械臂。先读[启动指令](INSTRUCTIONS.md)，按本次任务选择入口。
+
+**1. 标定**。用同一块固定 ChArUco 板，求两腕相机到各自夹爪的变换、两基座相对位姿和顶部相机外参。世界系取左基座，`A_T_B` 将 B 系点变换到 A 系，单位 m、rad。先读[当前状态](docs/chinese/STATUS.md)和[问题与解决方案](docs/chinese/ISSUES.md)，页面操作见[操作手册](USER_GUIDE.zh-CN.md)，功能细节见 [README](README.md)。
+
+**2. VR 遥操作与录制**。入口见[遥操作手册](USER_GUIDE.zh-CN.md#quest-遥操作)。前端在 [Teleop](studio/frontend/src/Teleop.tsx)，会话由 [teleop.py](studio/teleop.py) 管理。录制列表与关节导出见 [Recordings](studio/frontend/src/Recordings.tsx) 和 [recordings.py](studio/recordings.py)。区分启动会话、保存示范、结束会话和拉回数据集。
 
 ## 设备与边界
 
-Windows 工作站经专用网线和 SSH 连接 Ubuntu 主机 `taco-Amd-Am5`。机器人仓库为 `~/newt-starter-yam-bimanual`，控制环境为 `.venv-control`。本目录保存客户端、经 SSH 传入的脚本及实验记录。修改本地脚本不会更新远端控制仓库。
+Windows 或 Linux 笔记本经专用网线和 SSH 连接 Ubuntu 主机 `taco-Amd-Am5`。机器人仓库为 `~/newt-starter-yam-bimanual`，控制环境为 `.venv-control`。本目录保存客户端、经 SSH 传入的脚本及实验记录。修改本地脚本不会更新远端控制仓库。
 
 - 按顶部 D435 画面，左腕 D405 A 对应 can0，右腕 D405 B 对应 can1。远端默认相反。换线后按[实机事实](docs/chinese/PROJECT_FACTS.md)核对 USB 序列号和现场闪灯。相机按 SDK 序列号选择。
 - 默认回位越界，初始化驱动可能使能电机和启动夹爪标定。不得用驱动初始化检查连接。真机操作遵守授权与现场条件，先核对[安全和同步前提](docs/chinese/STATUS.md#未完成与已知限制)。
@@ -43,7 +47,7 @@ studio\.venv\Scripts\python.exe -B -m calibration.yam_charuco
 studio\.venv\Scripts\python.exe -B -m calibration.yam_fk
 ```
 
-Linux 在根目录用 `studio/.venv/bin/python` 执行相同的三个 Python 检查。安装与 Demo 启动见 [Linux 快速开始](README.zh-CN.md#快速开始--ubuntulinux)。
+Linux 在根目录用 `studio/.venv/bin/python` 执行相同的三个 Python 检查。安装与 Demo 启动见 [Linux 快速开始](docs/chinese/REFERENCE.md#快速开始--ubuntulinux)。
 
 ## 项目记忆
 

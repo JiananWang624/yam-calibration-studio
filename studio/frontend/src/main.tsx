@@ -106,12 +106,22 @@ function App(){
  <label className="field">任务名称<input value={name} maxLength={64} onChange={e=>edit(e.target.value)}/></label>
  <p>采样会保存现场 RGB-D、关节和时间数据。任务期间请固定标定板、相机支架和机械臂基座。</p>
  <div className="row end"><button onClick={()=>create(false)}>取消</button><button className="primary" disabled={!name.trim()||locked||d.auto} onClick={async()=>{if(await act('new',{name:name.trim()})){create(false);go(1);display('manual')}}}>创建任务</button></div></Modal>}
- {help&&<Modal title="双臂标定操作指南" close={()=>tips(false)}>
+ {help&&<Modal title="操作指南" close={()=>tips(false)}>
+ <details open={page!==4&&page!==3}><summary>1. 标定</summary><div className="stack">
  <p>1. 固定标定板 → 连接机器人 → 启动预览。</p>
  <p>2. 双臂分别具备防坠和独立承托后，启动重力补偿。无自动避碰。整臂保持作用于 J1–J6，不控制夹爪开合。保持和恢复拖动时均需托稳。</p>
  <p>3. 自动标定：双臂保持后预演轨迹，核对板位与路径，确认后自动新建任务。暂停只停止续发指令，不卸力。</p>
  <p>手动标定：新建任务，换姿态后静止约一秒。点击采样或在空白处按空格。训练与验证使用不同姿态。</p>
  <p>4. 先终止标定或停止采集，将两臂在补偿中放稳，托架承重后按 Q 打开结束确认，再停止相机。</p>
+ <p>在标定结果中检查留出误差，导出 JSON 或 YAML。</p>
+ </div></details>
+ <details open={page===4||page===3}><summary>2. VR 遥操作与录制</summary><div className="stack">
+ <p>1. 结束标定示教。将 Quest 接到运行 Studio 的电脑，按遥操作页清单检查连接。</p>
+ <p>2. 确认工作区安全后启动会话，打开头显页面并点击 Start Teleop。启动会话不会自动录制。</p>
+ <p>3. 填写任务，点击开始录制。每条示范结束后点击保存本条。暂停不会停止录制。</p>
+ <p>4. 停放并断电会丢弃未保存的示范。会话结束后，在笔记本拉回数据集，或在机器人电脑直接查看。</p>
+ <p>5. 在数据管理 → 遥操作录制刷新列表，回放视频或下载关节 CSV。</p>
+ </div></details>
  <p className="warning">刷新或关闭网页不会结束示教。失联或驱动异常可能导致卸力。网页不具备硬件急停功能。</p>
  </Modal>}
  </>

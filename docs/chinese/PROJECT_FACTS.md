@@ -2,6 +2,8 @@
 
 **简体中文** · [English](../english/PROJECT_FACTS.md)
 
+[1. 标定](../../USER_GUIDE.zh-CN.md#calibration) · [2. VR 遥操作与录制](../../USER_GUIDE.zh-CN.md#quest-遥操作) · [启动指令](../../INSTRUCTIONS.md)
+
 以下为本工位配置。换机时重新核对网卡、主机指纹、设备标识、限位和内参。操作见[中文指南](../../README.zh-CN.md)。
 
 ## 主机与网络
@@ -59,3 +61,7 @@
 USB 路径 2-3.1、2-3.3、2-3.4 对应系统序列号 401323024190、262723078542、133323070514。三机共用 USB 3 集线器，按 SDK 序列号选择。主机有 `99-yam-realsense.rules`，重插后用 `-Inspect` 复核权限。848×480、15 fps、BGR8 + 未配准 Z16，无硬件同步。
 
 [内参快照](../../config/camera_intrinsics.json)含彩色与深度内参、畸变、尺度和深度到彩色变换。[同步校验](../../studio/intrinsics.py)按序列号匹配，更新前按 SHA-256 备份至 `config/intrinsics_history`。旧任务按清单 `config_sha256` 核对，换机或换分辨率须重新核验。
+
+## 两种流程的设备归属
+
+相机和 CAN 均接机器人电脑。标定示教使用工位驱动环境，VR 控制使用 `~/karma-v4` 下的 KARMA。Quest 插在笔记本时，笔记本运行 Studio 和 ADB。机器人本机页面直接读取相机及 KARMA 目录下的 `work/datasets/`。

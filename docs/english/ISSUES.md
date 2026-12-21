@@ -2,6 +2,8 @@
 
 [简体中文](../chinese/ISSUES.md) · **English**
 
+[1. Calibration](../../USER_GUIDE.md#calibration) · [2. VR teleoperation and recording](../../USER_GUIDE.md#quest-teleoperation) · [Launch commands](../../INSTRUCTIONS.en.md)
+
 A paused arm may still be carrying load. Check the hardware, feedback and temperatures before deciding to continue. If the link drops, do not rely on an automatic retreat. Device identifiers are in [station facts](PROJECT_FACTS.md); control parameters and acceptance scope are in [status](STATUS.md).
 
 ## Connection and CAN bus ownership
@@ -55,3 +57,13 @@ The [Automatic page](../../studio/frontend/src/AutoCalibration.tsx) shows the ho
 | `station.json` fails to parse after editing | Windows PowerShell 5.1 `Set-Content -Encoding utf8` writes a BOM. | Save the [config](../../config/station.json) as UTF-8 without BOM in an editor, then check the JSON. | Avoided |
 | Studio shows `stale` or asks for a restart and refuses motion | Runtime files or config changed while the [backend](../../studio/server.py) is still the old process. Once, ending teach let the left arm drop about 2°. | **Before editing files**, fold to rest, confirm both arms are independently supported, end teach and exit from the tray. Restart after updating; rebuild the frontend first if it changed. Refreshing the page does not help. If already locked, support the arms first; do not rely on a restart to release torque. | Avoided |
 | Demo step 0 reports `Unstable feedback` | Rendering three views delayed simulated feedback beyond 0.15 s, so continuous stability could not be confirmed. | The [demo devices](../../studio/demo.py) now refresh hold feedback before each view is rendered, shortening the wait. Re-check with the [full-sequence simulation](../../tests/sequence_demo.py). On the real robot, the same message means checking real feedback latency. | Fixed |
+
+<a id="teleop"></a>
+## VR teleoperation and recording
+
+| Symptom | Check |
+| --- | --- |
+| Quest missing on the SSH page | Use laptop mode when the USB cable is on the laptop. Web forwarding alone does not forward ADB. |
+| Cannot start a session | Check control ownership and the setup checklist. End calibration teaching before starting KARMA. |
+| No take after starting a session | Start and save a take explicitly. Parking discards the unsaved take. |
+| CSV unavailable | Close the session, pull the full dataset on the laptop and refresh Data. The robot-hosted page reads local sessions directly. |

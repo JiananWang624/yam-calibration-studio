@@ -1,12 +1,38 @@
-# yam-studio · Linux 真机启动
+# YAM Studio · 真机启动指令
 
-当前工位用专用网线连接笔记本和机器人电脑。SSH 走这条网线。**Studio 在笔记本运行，KARMA 在机器人电脑运行。** Quest 2 用 USB 数据线连接笔记本，三台 RealSense 和两路 CAN 接机器人电脑。
+[English](INSTRUCTIONS.en.md) · [图文操作手册](USER_GUIDE.zh-CN.md) · [首次安装](docs/chinese/REFERENCE.md#快速开始--ubuntulinux)
 
-日常使用选 A。已经 SSH 登录机器人时可直接看 B。两种方式只启动一次采集会话。
+| 今天要做什么 | 在哪里启动 | 入口 |
+| --- | --- | --- |
+| [1. 标定](#calibration) | 笔记本 | 8766 · 标定、示教与外参导出 |
+| [2. VR 遥操作与录制](#teleop) | 插着 Quest 的笔记本 | 8768 · 控制、录制与回放 |
+| [查看相机或已有录制](#ssh-page) | 机器人电脑 | 18768 · SSH 转发工作台 |
 
-## A · 网线连接后从笔记本启动
+笔记本通过专用网线连接机器人电脑。三台 RealSense 和两路 CAN 接机器人电脑。以下 Python 命令都在安装好的 Studio 项目根目录执行。两个流程独立使用，切换前先保存工作并结束当前控制会话，释放相机。不要同时运行两套控制器。
 
-### 已配置的工位
+<a id="calibration"></a>
+## 1. 标定
+
+只看画面或检查标定板时运行第一条。需要双臂重力补偿、示教或自动运动时，选择第二条，并在终端按提示完成认证。两条命令选一条即可。
+
+```bash
+studio/.venv/bin/python -B -m studio.launcher
+```
+
+```bash
+studio/.venv/bin/python -B -m studio.launcher --enable-teaching
+```
+
+确认三路相机在线。按[标定手册](USER_GUIDE.zh-CN.md#calibration)检查支撑与板位，选择自动或手动采集。在「标定结果」核对留出误差，导出 JSON 或 YAML。按手册结束示教后再退出 Studio。Windows 使用[安装与启动指南](docs/chinese/REFERENCE.md#快速开始--windows)。
+
+<a id="teleop"></a>
+## 2. VR 遥操作与录制
+
+用 USB 数据线把 Quest 接到笔记本。日常操作选 A。仅当需要在机器人终端手动启动 KARMA 时使用 B，不要再点「启动会话」。只查看画面或历史数据可直接去 C。相机标定和头显手腕标定是不同操作。
+
+### A · 网线连接后从笔记本启动
+
+#### 已配置的工位
 
 双击 **YAM Studio Teleop**，或在笔记本终端运行以下命令。现有快捷方式使用这个集成目录。
 
@@ -15,7 +41,7 @@ cd ~/phd_file/Research/rlPractice/RAP/outputs/yam/t051/studio-integrated
 studio/.venv/bin/python -B -m studio.launcher --teleop-page
 ```
 
-### 新克隆的笔记本客户端
+#### 新克隆的笔记本客户端
 
 需要 Python 3.13、Node.js 24、npm、OpenSSH、rsync、ADB 和 coturn。机器人电脑须已部署 KARMA v4，SSH 公钥须已获该工位授权。仓库不包含私钥、容器镜像或录制文件。先退出其他 Studio 实例，再安装一次。
 
@@ -28,7 +54,7 @@ studio/.venv/bin/python -B -m studio.launcher --teleop-page
 
 以后只需在克隆目录运行最后一行。启动器会打开本机 8768 端口的已认证页面。保留启动终端。若浏览器显示 403，重新运行启动命令打开页面。
 
-### 检查连线并操作
+#### 检查连线并操作
 
 在笔记本另开终端检查网络和头显。
 
@@ -47,7 +73,7 @@ adb devices
 5. 点「开始录制」后用「保存本条」结束一条示范。「回初始位」保持上电。「停放并断电」结束整场会话并丢弃未保存的录制。关闭浏览器或退出 SSH 不会停止独立运行的会话。
 6. 等页面确认会话结束，在同一窗口点「拉回数据集」。进入「数据管理 → 遥操作录制」刷新列表，可下载三路视频和关节 CSV。只有视频副本时 CSV 按钮不可用。
 
-## B · 经 SSH 登录机器人电脑
+### B · 经 SSH 登录机器人电脑
 
 从已配置的笔记本连接。下面使用 Studio 成功连接后保存的主机密钥。如尚未生成该文件，先在 A 中完成连接检查。若使用专用密钥，可在 ssh 命令中加 `-i ~/.ssh/yam_taco`。
 
@@ -76,7 +102,7 @@ fi
 
 `~/karma-v4` 指向 `~/yam-studio/karma-v4`。若会话正在运行，回笔记本打开 Studio 接管。旧的 PGID 文件可能保留，单看文件存在无法判断会话是否存活。
 
-### 可选 · 在机器人终端手动启动双臂
+#### 可选 · 在机器人终端手动启动双臂
 
 仅在未运行会话、已停止相机预览、现场确认可上电且笔记本 Studio 已准备好时执行。此命令与页面「启动会话」二选一。它会启动双臂真机控制和三路相机，采集频率为 30 Hz。将任务名替换为本次任务。
 
@@ -93,6 +119,7 @@ ls -lt ~/karma-v4/work/datasets/ | head
 
 回到笔记本的遥操作页确认控制服务在线，从 A 的第 4 步继续。手动启动后仍需在 Studio 中点「开始录制」。若控制服务不可用，先查日志和 CAN 状态，勿重复启动。机器人端的[启动脚本](robot/operator/collect-start.sh)和[控制台补丁](robot/0003-operator-console.patch)仅供维护，更新笔记本代码不会替换已部署的机器人运行时。
 
+<a id="ssh-page"></a>
 ## C · 从机器人电脑启动 Studio 页面
 
 **从笔记本一次登录、转发并启动**。在已配置 SSH 身份和主机密钥的工位上运行以下命令。保留终端，点击输出的完整链接。若笔记本已在转发 18768，跳过此命令，直接在已有 SSH 终端运行下方的启动脚本。

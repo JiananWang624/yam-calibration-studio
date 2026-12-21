@@ -2,12 +2,16 @@
 
 [简体中文](../chinese/CALIBRATION.md) · **English**
 
+[1. Calibration](../../USER_GUIDE.md#calibration) · [2. VR teleoperation and recording](../../USER_GUIDE.md#quest-teleoperation) · [Launch commands](../../INSTRUCTIONS.en.md)
+
+This document covers camera and robot coordinate frames. Quest wrist calibration adjusts the controller pivot independently.
+
 Conventions and the current candidate are in [status](STATUS.md). Each wrist pairs its own images with driver feedback, and all cameras share the fixed board, so the three cameras need not expose simultaneously.
 
 ## Fixed board and grouping
 
 - The [ChArUco board](../../config/charuco_board.json) is mounted upright with an active pattern of 180 × 280 mm, using the OpenCV 14 × 9 layout by ID, 20 mm squares and 16 mm markers, compatible with DICT_5X5_100. The origin is the outer top-left corner of the pattern, X to the right, Y down, Z into the board. `rvec_rad` and `tvec_m` give the board-to-colour-optical-frame transform.
-- First check the field of view, glare and occlusion for all three cameras; check frames are not grouped. Fix the board, bases and brackets, and make sure each wrist camera is rigidly attached to its gripper. [Manual capture](../../README.md) covers different distances and multi-axis rotations, exposing only once still. Each wrist needs ≥15 training poses, the overhead camera ≥3 training frames, and each camera ≥3 separate holdout observations. Adjacent frames of the same pose must not cross groups; near-duplicate poses of one wrist (max six-joint change <0.035 rad) count once.
+- First check the field of view, glare and occlusion for all three cameras; check frames are not grouped. Fix the board, bases and brackets, and make sure each wrist camera is rigidly attached to its gripper. [Manual capture](REFERENCE.md#manual-capture) covers different distances and multi-axis rotations, exposing only once still. Each wrist needs ≥15 training poses, the overhead camera ≥3 training frames, and each camera ≥3 separate holdout observations. Adjacent frames of the same pose must not cross groups; near-duplicate poses of one wrist (max six-joint change <0.035 rad) count once.
 - [Template generation](../../studio/planner.py) rebuilds reference poses from exposure-interpolated angles and filters by limits, clearance, visibility and diversity. Each wrist has 20 training and 5 holdout poses plus two transits; the overhead camera has 3 training and 3 holdout frames. [V2 optimisation](../../studio/pose_diversity.py) only widens the training view variation, keeping the board position, transits and holdout targets. The offline reference [0, 90, 90, 0, 0, 0]° is for planning only. Before starting, the full route is checked from the real hold pose; board position requirements are in [issues](ISSUES.md).
 
 ## Time pairing and samples
