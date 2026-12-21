@@ -2,6 +2,10 @@
 
 YAM Studio is a browser workspace for a dual-arm YAM robot with two wrist cameras and one overhead camera. Choose a workflow based on what you want to produce.
 
+![Real YAM recording showing both wrist views and the overhead view of a cup and Quest controllers](docs/images/station/grasp-cup.png)
+
+*Studio playback of a real robot demonstration, “grasp cup”, recorded on 20 December 2026. From left to right: left wrist, overhead and right wrist.*
+
 | Workflow | What you do | What you get |
 | --- | --- | --- |
 | [1. Calibration](#1-calibration) | Align the three cameras and the two robot bases | Camera transforms, validation errors and JSON/YAML exports |
@@ -14,6 +18,12 @@ YAM Studio is a browser workspace for a dual-arm YAM robot with two wrist camera
 Use a fixed ChArUco board to estimate the pose of each wrist camera relative to its gripper and the overhead camera relative to the left base. Collect samples automatically or by hand. Check the results on held-out poses before using a transform.
 
 [Calibration walkthrough](USER_GUIDE.md#calibration) · [Method and acceptance criteria](docs/english/CALIBRATION.md) · [Current limits](docs/english/STATUS.md)
+
+| Real overhead camera · Training sample | What to check |
+| --- | --- |
+| ![Overhead training sample showing the physical ChArUco board between the grippers](docs/images/station/overhead-sample.png) | The board is visible between the grippers. Studio reports **0.41 px RMS** for this frame. Check calibration accuracy separately on held-out poses. |
+
+The following interface examples use demo data.
 
 | Studio · Live workspace | Arms · Joint targets |
 | --- | --- |
@@ -33,13 +43,17 @@ Use a fixed ChArUco board to estimate the pose of each wrist camera relative to 
 
 Use the Quest controllers to move both arms. A second browser window can monitor the three camera views. **Start session** enables teleoperation. **Start take** begins recording. Save each take before parking the arms.
 
-![Teleop with three camera views, session controls and take recording](docs/english/images/tour/teleop.png)
+**Right wrist · three frames from the same recording**
+
+| Approach the cup | Align with the rim | Bring the fingers together |
+| --- | --- | --- |
+| ![Cup in front of the gripper](docs/images/station/right-17.png) | ![Gripper aligned with the cup](docs/images/station/right-24.png) | ![Fingers together above the cup](docs/images/station/right-31.png) |
+
+[View the Teleop controls in demo mode](docs/english/images/tour/teleop.png)
 
 In **Data → Teleop recordings**, replay or download each view and export the measured and commanded joint angles and gripper values. The CSV covers the whole session, with a take number and timestamp for each frame.
 
 [Quest setup](USER_GUIDE.md#quest-teleoperation) · [Save and export](USER_GUIDE.md#recordings) · [Troubleshooting](docs/english/ISSUES.md#teleop)
-
-*Screenshots show simulated cameras and example calibration tasks.*
 
 ## Get started
 
